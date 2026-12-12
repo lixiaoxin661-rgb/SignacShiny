@@ -1,0 +1,6 @@
+.parameter-help{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:5px;padding:0;border:1px solid #9b9b9b;border-radius:50%;background:#fff;color:#888;font:600 12px/1 Arial;vertical-align:middle;cursor:pointer}
+.parameter-help:hover,.parameter-help:focus{color:#b87514;border-color:#b87514;outline-offset:2px}
+.popover{max-width:360px!important;background:#fff}
+.parameter-help-content{width:300px;max-width:calc(100vw - 60px);font-size:13px;line-height:1.4;text-align:left;white-space:normal}
+.parameter-help-content p{margin:2px 0 8px}
+.parameter-help-content b{color:#60471f}

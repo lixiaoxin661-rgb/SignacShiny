@@ -1,10 +1,11 @@
-# App
+# SignacShiny application entry point
 
-set.seed(1234)
+source("global.R", local = TRUE)
+source("ui.R", local = TRUE)
+source("server.R", local = TRUE)
 
-ui <- source("./ui.R")
-
-server <- source("./server.R")
-
-# Run the application 
-shinyApp(ui = ui, server = server, display.mode = "normal")
+shiny::shinyApp(
+  ui = ui,
+  server = server,
+  display.mode = "normal"
+)

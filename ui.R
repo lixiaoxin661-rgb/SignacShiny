@@ -157,6 +157,7 @@ ui<-dashboardPage(
         )
     ))),
   body=dashboardBody(
+ tags$head(tags$link(rel="stylesheet",type="text/css",href="step_nav.css"),tags$script(src="step_nav.js"),tags$link(rel="stylesheet",href="parameter_help.css"),tags$script(src="parameter_help.js"),tags$script(src="upload_progress.js")),
 
 tags$head(tags$style(HTML("
   .box .box-body {
@@ -300,10 +301,12 @@ conditionalPanel(
   )
 ),
 uiOutput("FileInputs"),
+                  
 
                      NULL,
                      br(),
-                     div(actionButton("submit_Start","Start", icon = icon("play-circle")), align = "center")
+                     div(actionButton("submit_Start","Start", icon = icon("play-circle")), align = "center"),
+ uiOutput("load_data_summary")
 
                      
                    )),
@@ -343,7 +346,17 @@ uiOutput("FileInputs"),
               "After processed data are imported, the Quality Control module calculates fragment counts per cell, transcription start site (TSS) enrichment, nucleosome signal, fraction of reads in peaks, and blacklist region ratio. It summarizes data quality using a density scatter plot, a TSS enrichment profile, and a nucleosome banding plot. These views allow users to inspect the calculated metrics before setting cell-filtering thresholds in the next module."
                            
               )),
-              div(actionButton("submit_Qualitycontrol","Quality Control", icon = icon("play-circle")), align = "center")
+              div(
+                icon("info-circle"),
+                "Quality control is performed automatically after data loading. ",
+                "Review the QC plots before proceeding to Cell Filtering.",
+                style = paste(
+                  "padding: 12px;",
+                  "background-color: #f5f5f5;",
+                  "border-radius: 4px;",
+                  "line-height: 1.6;"
+                )
+              )
               )),
           
           fluidRow(
@@ -423,8 +436,8 @@ uiOutput("FileInputs"),
                    shinydashboard::box(
                      title = tagList(icon("gears"),"Filter"), width =NULL, status = "warning", collapsible = TRUE,
                      # div(actionButton("submit31","QC and visualize", icon = icon("play-circle")), align = "center"),
-                     numericInput(inputId = "qcfragmentmin", label = "Min Peak Fragments :", value = 2000),
-                     numericInput(inputId = "qcfragmentmax", label = "Max Peak Fragments :", value = 30000),
+                     numericInput(inputId = "qcfragmentmin", label = "Min Peak Counts :", value = 2000),
+                     numericInput(inputId = "qcfragmentmax", label = "Max Peak Counts :", value = 30000),
                      numericInput(inputId = "qctssmin", label = "Min TSS Enrichment :", value = 2),
                      numericInput(inputId = "qcratiomax", label = "Max Blacklist Ratio :", value = 0.05),
                      numericInput(inputId = "qcsignalmax", label = "Max Nucleosome Signal :", value = 4),
@@ -533,7 +546,8 @@ uiOutput("FileInputs"),
               )
           )),
           fluidRow(
-            shinydashboard::box(
+            tags$span(id="gene-activity-anchor"),
+ shinydashboard::box(
                 title = tagList(icon("chart-column"),"Create Gene Activity Matrix "), width =12, status = "warning", collapsible = TRUE,
                 helpText(
                   div(class="my-custom-div",
@@ -711,9 +725,9 @@ uiOutput("FileInputs"),
               shinydashboard::box(
                 title = tagList(icon("chart-column"),"FeaturePlot"), width =12,status = "warning", collapsible = TRUE,
                 selectizeInput(inputId = "FeaturePlot_gene_select", label = "Marker Name:", choices = list("NULL"="NULL"),selected="NULL",
-                               multiple = T,options = NULL),
+                               multiple = T,options = list(maxItems = 6)),
                 div(actionButton("submit_FeaturePlot","FeaturePlot", icon = icon("play-circle")), align = "center"),
-                div(class="plot-fill", plotOutput("FeaturePlot", width="100%", height="510px") %>% withSpinner()),
+                div(class="plot-fill", uiOutput("feature_plot_canvas")),
                 splitLayout(cellWidths = c("30%","30%","40%"),
                             numericInput("FeaturePlot_PlotWidth", "Width", min = 0, max = 250, value = 10),
                             numericInput("FeaturePlot_PlotHeight", "Height", min = 0, max = 250, value = 7),
@@ -848,8 +862,8 @@ uiOutput("FileInputs"),
                      # selectInput("IdentSelect1", label = "Group By", choices = list("NULL"="NULL")),
 
                      splitLayout(cellWidths = c("50%","50%"),
-                                 numericInput("range_min", "Distance (-kb):", min = 0, max = 250, value = 50),
-                                 numericInput("range_max", "Distance (+kb):", min = 0, max = 250, value = 50)  ),
+                                 numericInput("range_min", "Downstream distance (kb):", min = 0, max = 250, value = 50),
+                                 numericInput("range_max", "Upstream distance (kb):", min = 0, max = 250, value = 50)  ),
                      splitLayout(cellWidths = c("50%","50%"),
                                  numericInput("tile_size", "TileSize:", min = 10, max = 5000, value = 250),
                                  numericInput("ymax", "Y-Max (0,1):", min = 0, max = 1, value = 0.99)  ),

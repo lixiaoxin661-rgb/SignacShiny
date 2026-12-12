@@ -1,0 +1,919 @@
+{
+  "Selectdata": {
+    "description": "Choose Example Data to explore the workflow without preparing your own files. Choose Custom Data to analyze your own processed scATAC-seq dataset using the four required input files.",
+    "default": "Example Data",
+    "source": "SignacShiny preset",
+    "guidance": "Use Custom Data only when all four required files are available.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "SelectRefer_data": {
+    "description": "Select the annotation database matching the reference genome used during preprocessing:\n- EnsDb.Hsapiens.v75: human hg19.\n- EnsDb.Hsapiens.v86: human hg38.\n- EnsDb.Mmusculus.v79: mouse mm10.\nCheck the original dataset description or alignment report if the genome version is unknown. Incorrect annotation may affect gene activity and genomic region analysis.",
+    "default": "EnsDb.Hsapiens.v75",
+    "source": "SignacShiny preset",
+    "guidance": "Chromosome naming and genome build must agree with peaks and fragments.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "DensityScatter_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it if axis labels or the legend appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "DensityScatter_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it if the vertical cell distribution appears compressed.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "DensityScatter_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "TSSPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it to improve the readability of genomic distance labels.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "TSSPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it if the enrichment curve requires more vertical display space.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "TSSPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FragmentPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it if fragment-length labels or adjacent peaks are difficult to distinguish.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FragmentPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it to provide more space for displaying fragment-length peaks.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FragmentPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "qcfragmentmin": {
+    "description": "Sets the minimum peak count required to retain a cell. Increase this threshold if many low-count cells also show poor TSS enrichment, or lower it cautiously to retain credible low-depth populations. Inspect the QC distributions before adjusting.",
+    "default": "2000",
+    "source": "SignacShiny preset",
+    "guidance": "Increase to exclude more low-count cells; inspect the QC distribution.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "qcfragmentmax": {
+    "description": "Sets the maximum peak count allowed per cell. Lower this threshold if unusually high counts suggest potential multiplets, or raise it if biologically credible high-count cells are being removed. High counts alone do not confirm multiplets.",
+    "default": "30000",
+    "source": "SignacShiny preset",
+    "guidance": "Lowering removes more high-count cells, including potential multiplets.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "qctssmin": {
+    "description": "Measures accessibility enrichment around transcription start sites relative to background. Increase the threshold to exclude more cells with weak TSS signals, or lower it cautiously if credible cell populations are lost. Refer to the per-cell QC distribution when adjusting.",
+    "default": "2",
+    "source": "SignacShiny preset",
+    "guidance": "Higher minimum values make filtering more stringent.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "qcratiomax": {
+    "description": "Measures the ratio of blacklist-region fragments to peak-region fragments. A value of 0.05 represents a ratio of 5%. Lower the threshold to exclude cells with more potentially artifactual signals. If all values are zero or missing, check the metadata and genome compatibility before adjusting.",
+    "default": "0.05",
+    "source": "SignacShiny preset",
+    "guidance": "Lower maximum values make filtering more stringent.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "qcsignalmax": {
+    "description": "Measures the ratio of mononucleosomal to nucleosome-free fragments. Lower the threshold to exclude more cells with high nucleosome signals, particularly when TSS enrichment is also poor. Consider the fragment-length distribution and other QC metrics before relaxing the threshold.",
+    "default": "4",
+    "source": "SignacShiny preset",
+    "guidance": "Lower maximum values exclude more high-signal cells.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "qcpeaksmin": {
+    "description": "Measures the percentage of usable fragments located within called peaks. A value of 15 represents 15%. Increase the threshold to exclude cells with weak peak-associated signals, or lower it cautiously for credible low-FRiP populations. If most cells fail, check peak calling and metadata quality.",
+    "default": "15",
+    "source": "SignacShiny preset",
+    "guidance": "Higher minimum values retain cells with stronger peak-associated signals.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "QCVlnPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when multiple QC metrics or their labels appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "QCVlnPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it to provide more space for displaying QC distributions.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "QCVlnPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "QCVlnPlots_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it if the filtered QC panels or metric labels appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "QCVlnPlots_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when multiple rows of QC panels require additional space.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "QCVlnPlots_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "min.cutoff": {
+    "description": "Selects peaks for dimensionality reduction based on their total counts across cells. For example, q5 uses the fifth-percentile count threshold rather than retaining only the top 5% of peaks. Lower the cutoff to retain more potentially informative rare peaks, or increase it to exclude more low-count features. Compare clustering stability when adjusting.",
+    "default": "q5",
+    "source": "SignacShiny preset",
+    "guidance": "Higher cutoffs retain fewer peaks.",
+    "reference": "https://stuartlab.org/signac/1.13.0/reference/findtopfeatures"
+  },
+  "umapdim": {
+    "description": "Selects the range of LSI components used in downstream analysis. Inspect DepthCorPlot and consider excluding components strongly associated with sequencing depth. Try a wider range, such as 2–20 or 2–30, if additional components improve marker-supported cell separation. Do not exceed the number of computed components.",
+    "default": "2–15",
+    "source": "SignacShiny preset",
+    "guidance": "Check correlation with sequencing depth; dimension 1 can be depth-driven.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "reduction_method": {
+    "description": "Choose UMAP for a general overview of cell neighborhoods, or t-SNE as an alternative view of local cell groups. Select the method used in a published workflow when reproducing its analysis. Visual separation alone does not establish clustering accuracy.",
+    "default": "UMAP",
+    "source": "SignacShiny preset",
+    "guidance": "Interpret visual separation with clustering and biological evidence.",
+    "reference": "https://satijalab.org/seurat/reference/runumap"
+  },
+  "resolution": {
+    "description": "Controls the granularity of graph-based clustering. Lower values generally produce broader cell groups, while higher values produce finer subdivisions. Increase the resolution when a large cluster contains distinct marker-supported populations, or decrease it when similar cells are unnecessarily split. Evaluate cluster sizes, marker patterns and stability.",
+    "default": "0.8",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values generally give finer partitions; lower values broader groups.",
+    "reference": "https://satijalab.org/seurat/reference/findclusters"
+  },
+  "clusteralgorithm": {
+    "description": "Selects the algorithm used to partition the cell-neighbor graph:\n- Original Louvain: standard graph community detection.\n- Louvain with refinement: includes an additional refinement procedure.\n- SLM: Smart Local Moving algorithm for graph partitioning.\nUse the algorithm specified in a published workflow when reproducing results, or compare algorithms while keeping other settings unchanged. No single algorithm is optimal for every dataset.",
+    "default": "3",
+    "source": "SignacShiny preset",
+    "guidance": "Algorithms can yield different partitions.",
+    "reference": "https://satijalab.org/seurat/reference/findclusters"
+  },
+  "DepthCorPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when many LSI components are displayed or dimension labels overlap.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "DepthCorPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it to provide more space for displaying correlation values.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "DepthCorPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "ClusterDimPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it if cluster labels or the legend appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "ClusterDimPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Use a balanced figure size to avoid an unnecessarily compressed layout.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "ClusterDimPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "reference_type": {
+    "description": "Select Human for human samples or Mouse for mouse samples. The selected species must match the imported dataset to ensure compatible gene identifiers and reference profiles.",
+    "default": "Human",
+    "source": "SignacShiny preset",
+    "guidance": "Match the loaded data; predictions need marker and biological validation.",
+    "reference": "https://www.bioconductor.org/packages/release/bioc/manuals/SingleR/man/SingleR.pdf"
+  },
+  "annotation_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it if long cell-type labels or the legend appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "annotation_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when additional space is needed for cell populations or annotations.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "annotation_PlotChoices": {
+    "description": "Select PDF for scalable cell-type labels and further editing, or PNG for routine viewing and presentations, when available.",
+    "default": ".pdf",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "AssayRadio1": {
+    "description": "Selects the features used for differential analysis. Choose peaks to identify differentially accessible genomic regions or prepare motif enrichment analysis. Choose RNA to identify candidate gene markers or perform gene-based functional analysis after creating the Gene Activity Matrix.",
+    "default": "peaks",
+    "source": "SignacShiny preset",
+    "guidance": "The RNA assay is not directly measured expression.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "TestUse1": {
+    "description": "Selects how differential features are identified:\n- LR: logistic regression; a practical starting point for differential accessibility analysis.\n- Wilcox: rank-based comparison; suitable as a starting point for gene activity analysis.\n- MAST: models feature detection and nonzero values.\n- Bimod: likelihood-based comparison developed for expression data.\n- ROC: ranks features by their ability to distinguish cell groups.\nConsider the data type and analysis objective when selecting a method. ROC scores are not ordinary P-values, and sequencing-depth adjustment depends on the covariates actually included in the model.",
+    "default": "LR",
+    "source": "SignacShiny preset",
+    "guidance": "ROC AUC is a classifier score, not an ordinary significance test; method assumptions differ.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "OnlyPos1": {
+    "description": "Choose True to identify features with higher accessibility or gene activity in the target cluster. Choose False to examine both increased and decreased features. Positive markers are particularly useful for characterizing cell populations.",
+    "default": "False",
+    "source": "SignacShiny preset",
+    "guidance": "Disable to inspect both directions.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "LogfcThreshold1": {
+    "description": "Sets the minimum log-fold-change magnitude required for feature testing where supported by the selected method. Increase the threshold to focus on larger differences, or decrease it to explore subtler changes. For example, a log2 fold change of 0.5 corresponds to approximately a 1.41-fold difference.",
+    "default": "0.25",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values focus on larger differences and may miss weaker effects.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "MinPct1": {
+    "description": "Sets the minimum fraction of cells detecting a feature in at least one comparison group before differential testing. For example, 0.7 requires detection in at least 70% of cells in either group. Consider lower values, such as 0.1–0.25, for sparse ATAC peaks or rare markers. Higher values focus on more frequently detected features.",
+    "default": "0.7",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values test fewer features.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "Ident13": {
+    "description": "Choose a specific cluster to examine its differential features relative to all remaining cells, or select All to review results across clusters. This selection filters the existing results without repeating differential testing.",
+    "default": "All",
+    "source": "SignacShiny preset",
+    "guidance": "Check that this choice matches the loaded dataset and prior results.",
+    "reference": ""
+  },
+  "P_val_1": {
+    "description": "Filters previously calculated markers by their adjusted P-values. Lower values, such as 0.01 instead of 0.05, require stronger statistical evidence. Consider fold changes and detection fractions together rather than selecting features by significance alone.",
+    "default": "0.05",
+    "source": "SignacShiny preset",
+    "guidance": "Lower values are more stringent.",
+    "reference": "https://satijalab.org/seurat/reference/findallmarkers"
+  },
+  "pct_1": {
+    "description": "Filters existing differential results according to the detection fraction in the target cluster (pct.1). For example, 0.7 requires detection in 70% of target cells. Lower the threshold to inspect more sparsely detected markers. Features excluded before differential testing cannot be recovered by changing this filter.",
+    "default": "0.7",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values retain fewer results; the default 0.7 is applied.",
+    "reference": "https://satijalab.org/seurat/reference/findallmarkers"
+  },
+  "FeaturePlot_gene_select": {
+    "description": "Select features to display on the existing UMAP or t-SNE coordinates. Choose gene names for the RNA assay or valid peak IDs for the peaks assay. Select one feature for detailed inspection or multiple features for comparison.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Select 1–12 features; invalid names are reported.",
+    "reference": "https://satijalab.org/seurat/reference/featureplot"
+  },
+  "FeaturePlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when more feature panels are arranged in each row. Use a compact layout for a single feature.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FeaturePlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when additional rows of feature panels are displayed.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FeaturePlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "AssayRadio2": {
+    "description": "Selects the features compared between two specified cell populations. Choose peaks to investigate differential chromatin accessibility, or RNA to investigate differences in inferred gene activity. Complete Gene Activity before selecting the RNA assay.",
+    "default": "peaks",
+    "source": "SignacShiny preset",
+    "guidance": "The RNA assay is not directly measured expression.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "TestUse2": {
+    "description": "Selects how differences between the two populations are evaluated:\n- LR: logistic regression; useful for differential accessibility analysis.\n- Wilcox: rank-based comparison; a practical starting point for gene activity analysis.\n- MAST: models detection and nonzero values.\n- Bimod: likelihood-based comparison developed for expression data.\n- ROC: evaluates the ability of individual features to distinguish the two populations.\nSelect a method appropriate for the data type. ROC results should not be interpreted as ordinary P-value-based significance tests.",
+    "default": "LR",
+    "source": "SignacShiny preset",
+    "guidance": "ROC AUC is a classifier score, not an ordinary significance test; method assumptions differ.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "OnlyPos2": {
+    "description": "Choose True to retain features with higher accessibility or gene activity in Ident.1. Choose False to examine features enriched in either group. Use the fold-change direction to distinguish features associated with Ident.1 from those associated with Ident.2.",
+    "default": "False",
+    "source": "SignacShiny preset",
+    "guidance": "Disable to inspect both directions.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "LogfcThreshold2": {
+    "description": "Sets the minimum log-fold-change magnitude required for testing where supported by the selected method. Increase it to prioritize larger differences between the two populations, or decrease it to investigate subtler changes. Consider statistical evidence and biological relevance alongside effect size.",
+    "default": "0.25",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values focus on larger differences and may miss weaker effects.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "MinPct2": {
+    "description": "Sets the minimum detection fraction required in at least one of the two selected populations before testing. Lower values help retain sparse but potentially informative features, while higher values focus on frequently detected features. A value of 0.7 corresponds to 70% detection.",
+    "default": "0.7",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values test fewer features.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "Ident11": {
+    "description": "Select the primary cell population you want to characterize. Positive log-fold changes indicate higher feature values in Ident.1 relative to Ident.2. Choose the population according to your biological question.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Choose distinct groups.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "Ident12": {
+    "description": "Select the comparison population, which must differ from Ident.1. Negative log-fold changes indicate higher feature values in Ident.2. Swapping the two populations reverses the interpretation of fold-change direction.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Choose distinct groups.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "FM_VinPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it if group labels or side-by-side feature panels appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FM_VinPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when multiple features are arranged vertically.",
+    "default": "13",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FM_VinPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FM_FeaturePlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when multiple feature panels are arranged side by side.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FM_FeaturePlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when additional rows of feature panels require more space.",
+    "default": "13",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FM_FeaturePlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "AssayRadio3": {
+    "description": "Select the feature type used to identify the genomic region of interest. Choose peaks to examine accessible genomic intervals, or RNA to explore gene-associated regions where supported. The genomic coverage tracks represent chromatin accessibility rather than directly measured RNA expression.",
+    "default": "peaks",
+    "source": "SignacShiny preset",
+    "guidance": "The RNA assay is not directly measured expression.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "range_min": {
+    "description": "Controls the downstream extension of the displayed genomic region in kilobases. Use a smaller distance, such as 5–10 kb, for detailed local inspection, or a larger distance to examine neighboring regulatory regions. Genomic direction should be interpreted according to the selected feature and its orientation.",
+    "default": "50",
+    "source": "SignacShiny preset",
+    "guidance": "Larger values show a wider region; code passes this as extend.downstream.",
+    "reference": "https://stuartlab.org/signac/reference/coverageplot"
+  },
+  "range_max": {
+    "description": "Controls the upstream extension of the displayed genomic region in kilobases. Reduce the distance to inspect nearby regulatory features in greater detail, or increase it to include broader genomic context. Expanding the region does not establish regulatory relationships.",
+    "default": "50",
+    "source": "SignacShiny preset",
+    "guidance": "Larger values show a wider region; code passes this as extend.upstream.",
+    "reference": "https://stuartlab.org/signac/reference/coverageplot"
+  },
+  "tile_size": {
+    "description": "Sets the genomic window size of the per-cell fragment tile track in base pairs. Smaller windows provide finer spatial detail, while larger windows aggregate signals over wider regions and may help visualize sparse data. This setting does not change the original peak coordinates.",
+    "default": "250",
+    "source": "SignacShiny preset",
+    "guidance": "Larger windows aggregate over wider genomic spans.",
+    "reference": "https://stuartlab.org/signac/reference/coverageplot"
+  },
+  "ymax": {
+    "description": "Controls the upper display limit of the coverage-track Y axis. Increase the limit if strong peaks appear clipped, or decrease it to make weaker signals easier to inspect. Use comparable axis settings when comparing coverage patterns between populations.",
+    "default": "0.99",
+    "source": "SignacShiny preset",
+    "guidance": "Adjust for clipping; quantiles require qXX syntax in Signac.",
+    "reference": "https://stuartlab.org/signac/reference/coverageplot"
+  },
+  "GenomicRegionsPlot_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it for wider genomic regions or crowded coordinate and gene labels.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GenomicRegionsPlot_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when many cell-population tracks or additional annotation tracks are displayed.",
+    "default": "13",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GenomicRegionsPlot_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "Ident_motif": {
+    "description": "Select the cluster whose potential transcriptional regulators you want to investigate. Complete differential analysis using the peaks assay and select the accessible regions enriched in the target cluster relative to all remaining cells.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Check that this choice matches the loaded dataset and prior results.",
+    "reference": ""
+  },
+  "Pvalue": {
+    "description": "Sets the adjusted P-value threshold used to select differential peaks before motif enrichment. Lower values retain peaks with stronger statistical evidence. This threshold filters the input peak list and is not the significance threshold of the resulting motif enrichment analysis.",
+    "default": "0.05",
+    "source": "SignacShiny preset",
+    "guidance": "Lower values select fewer peaks.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "Marker_list1": {
+    "description": "Review the genomic peak regions used for motif enrichment. Prefer positively enriched peaks when investigating target-cluster-specific regulatory patterns. Use valid peak coordinates matching the loaded genome rather than gene symbols.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Provide valid genome-matched peak intervals.",
+    "reference": "https://stuartlab.org/signac/reference/findmotifs"
+  },
+  "MotifPlot1_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when multiple motif sequence logos or labels appear crowded.",
+    "default": "12",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "MotifPlot1_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when multiple rows of motif panels are displayed.",
+    "default": "8",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "MotifPlot1_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable motif figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "Pvalue1": {
+    "description": "Sets the adjusted P-value threshold for selecting differential peaks from the previous One-vs-One comparison. Lower values prioritize peaks with stronger statistical evidence. Check the remaining peak-list size before running motif enrichment.",
+    "default": "0.05",
+    "source": "SignacShiny preset",
+    "guidance": "Lower values select fewer peaks.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "MinPct4": {
+    "description": "Sets the minimum detection fraction of a peak in the selected comparison population. For example, 0.7 corresponds to 70% detection. Lower the threshold to retain more sparsely detected peaks, or increase it to focus on broadly accessible regions. Check fold-change direction to identify peaks enriched in the intended group.",
+    "default": "0.7",
+    "source": "SignacShiny preset",
+    "guidance": "Higher values select fewer peaks.",
+    "reference": "https://satijalab.org/seurat/reference/findmarkers"
+  },
+  "Ident41": {
+    "description": "Select the population whose potential regulatory factors you want to investigate. Use positively enriched peaks for Ident.1 or negatively enriched peaks for Ident.2, according to the original comparison direction.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Check that this choice matches the loaded dataset and prior results.",
+    "reference": ""
+  },
+  "Marker_list2": {
+    "description": "Review the differential peak regions associated with the selected population. Ensure that their fold-change direction supports the intended comparison. Use valid genomic peak identifiers rather than RNA gene names.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Provide valid genome-matched peak intervals.",
+    "reference": "https://stuartlab.org/signac/reference/findmotifs"
+  },
+  "MotifPlot2_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it to accommodate additional motif panels or crowded sequence labels.",
+    "default": "12",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "MotifPlot2_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when motif panels require additional rows.",
+    "default": "8",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "MotifPlot2_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable motif figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "idents_selected1": {
+    "description": "Select the cluster whose biological functions you want to investigate. Use its positively enriched gene activity markers or genes associated with its differentially accessible peaks. Ensure that the selected results correspond to the intended population.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Check that this choice matches the loaded dataset and prior results.",
+    "reference": ""
+  },
+  "Marker_list3": {
+    "description": "Review the genes selected for GO enrichment before running the analysis. Use valid gene identifiers for the loaded species. When genes are assigned from nearby differential peaks, interpret them as potential functional associations rather than confirmed regulatory targets.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Use valid gene IDs for the selected species.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "idents_selected2": {
+    "description": "Select which of the two compared populations you want to characterize. Check the fold-change direction to ensure that the selected markers are enriched in the intended population.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Check that this choice matches the loaded dataset and prior results.",
+    "reference": ""
+  },
+  "Marker_list4": {
+    "description": "Review the gene list associated with the selected comparison group. Keep genes corresponding to the intended direction of change. Avoid combining markers enriched in opposite populations unless your objective is to investigate both directions together.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Use valid gene IDs for the selected species.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "gene_id_type": {
+    "description": "Select the identifier format of the gene list supplied to GO analysis. Common formats include:\n- SYMBOL: TP53.\n- ENSEMBL: ENSG00000141510.\n- ENTREZID: 7157.\nChoose the format matching the actual gene identifiers and the options supported by SignacShiny. Incorrect identifier types or species databases may cause mapping failures.",
+    "default": "selected according to UI choices",
+    "source": "SignacShiny preset",
+    "guidance": "Match the actual converted gene identifiers.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "pvalueCutoff": {
+    "description": "Sets the P-value significance threshold for reporting GO enrichment results, including the raw and adjusted P-value criteria applied by the enrichment function. Lower values require stronger statistical evidence. If few terms are returned, check gene mapping, input-list size and background before relaxing the threshold.",
+    "default": "0.05",
+    "source": "SignacShiny preset",
+    "guidance": "Lower cutoffs are more stringent.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "qvalueCutoff": {
+    "description": "Sets the maximum q-value for reporting enriched GO terms, accounting for multiple testing. Lower values provide more stringent false-discovery control. A q-value of 0.05 does not mean that an individual GO term has exactly a 5% probability of being incorrect.",
+    "default": "0.05",
+    "source": "SignacShiny preset",
+    "guidance": "Lower cutoffs are more stringent.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "minGSSize": {
+    "description": "Sets the minimum number of annotated genes in a GO gene set eligible for testing. Increase it to exclude very small gene sets, or decrease it cautiously to investigate more specific biological processes. This refers to the GO gene-set size, not the number of input markers matching the term.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Restrict terms by annotated gene-set size.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "maxGSSize": {
+    "description": "Sets the maximum number of annotated genes in a GO gene set eligible for testing. Lower it to focus on smaller gene sets, or increase it to include broader biological processes. Keep this value at least as large as minGSSize.",
+    "default": "100",
+    "source": "SignacShiny preset",
+    "guidance": "Restrict terms by annotated gene-set size.",
+    "reference": "https://master.bioconductor.org/packages/release/bioc/manuals/clusterProfiler/man/clusterProfiler.pdf"
+  },
+  "GO_Plot1_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when long GO term names or axis labels appear crowded.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GO_Plot1_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when many enriched GO terms are displayed.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GO_Plot1_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GO_Plot2_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it to accommodate long functional term names and legends.",
+    "default": "10",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GO_Plot2_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when additional enriched terms require more display space.",
+    "default": "7",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "GO_Plot2_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "genes_selected1": {
+    "description": "Select motifs identified through enrichment analysis or supported by your biological hypothesis. Choose one motif for detailed inspection or multiple motifs for comparison, within the supported selection limit. Similar motifs may represent related transcription factors.",
+    "default": "None",
+    "source": "SignacShiny preset",
+    "guidance": "Footprints offer indirect occupancy evidence, not proof of binding.",
+    "reference": "https://stuartlab.org/signac/reference/footprint"
+  },
+  "FootPrinting_PlotWidth": {
+    "description": "Sets the exported figure width in inches. Increase it when multiple motif panels or group legends appear crowded.",
+    "default": "12",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FootPrinting_PlotHeight": {
+    "description": "Sets the exported figure height in inches. Increase it when multiple footprint panels are arranged vertically.",
+    "default": "8",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "FootPrinting_PlotChoices": {
+    "description": "Select PNG for routine viewing and presentations, or PDF for scalable footprint figures and further editing, when available.",
+    "default": ".png",
+    "source": "SignacShiny preset",
+    "guidance": "Changes only the exported figure, not the analysis result.",
+    "reference": ""
+  },
+  "fileMatrix": {
+    "description": "Upload a processed peak-by-cell count matrix in HDF5 format. For Cell Ranger ATAC output, select filtered_peak_bc_matrix.h5. This file contains chromatin accessibility counts and is not a raw FASTQ file or an RNA expression matrix.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Barcodes must match fragments and metadata.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "fileFragments": {
+    "description": "Upload the position-sorted, BGZF-compressed fragments.tsv.gz file containing genomic fragment coordinates and cell barcodes. It is required for quality control, gene activity, coverage visualization and footprinting. Use the file from the same sample and reference genome as the count matrix.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Use the same genome build and barcodes as the count matrix.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "fileFragmentsTbi": {
+    "description": "Upload the matching Tabix index, fragments.tsv.gz.tbi, for efficient genomic region retrieval. The index must correspond to the exact fragment file uploaded. Regenerate it if the fragment file has been modified or recompressed.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "The index must be generated from this exact fragment file.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "fileSinglecell": {
+    "description": "Upload the cell-level metadata file, typically singlecell.csv from Cell Ranger ATAC. It must contain matching cell barcodes and the QC fields required by SignacShiny, including passed_filters, peak_region_fragments and blacklist_region_fragments. Do not replace missing QC measurements with artificial zero values.",
+    "default": "",
+    "source": "User input / dynamic",
+    "guidance": "Required barcodes and QC columns must be present.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "reference_data": {
+    "description": "Choose a reference dataset that contains cell types relevant to your sample.\nHuman references:\n- DatabaseImmuneCell.se: immune cell populations.\n- BlueprintEncode: hematopoietic, immune and other selected cell types.\n- HumanPrimaryCellAtlas: diverse human primary cell types.\n- MonacoImmune: detailed human immune cell populations.\n- NovershternHematopoietic: hematopoietic cell types and differentiation-related populations.\nMouse references:\n- ImmGen: immune-related cell populations.\n- MouseRNAseq: diverse mouse cell types from multiple tissues.\nSelect the reference according to the tissue and expected cell populations. Unsupported cell types may receive inaccurate labels, so validate predictions using marker patterns and biological knowledge.",
+    "default": "Human: DatabaseImmuneCell.se; Mouse: ImmGen",
+    "source": "SignacShiny preset",
+    "guidance": "Choose a biologically relevant species-matched reference; inspect pruned labels.",
+    "reference": "https://www.bioconductor.org/packages/release/bioc/manuals/SingleR/man/SingleR.pdf"
+  },
+  "Feature3": {
+    "description": "Select the peak or genomic region you want to inspect. Choose a differential peak to compare accessibility across cell populations, or a region relevant to your biological question. Ensure that the selected coordinates match the reference genome.",
+    "default": "Dynamic",
+    "source": "User input / dynamic",
+    "guidance": "Select a feature present in the loaded object.",
+    "reference": "https://stuartlab.org/signac/reference/coverageplot"
+  },
+  "gene_name": {
+    "description": "Select a gene to display its inferred activity alongside genomic accessibility tracks. Choose a gene relevant to the selected region or biological question after creating the Gene Activity Matrix.",
+    "default": "Dynamic",
+    "source": "User input / dynamic",
+    "guidance": "Select a feature present in the loaded object.",
+    "reference": "https://stuartlab.org/signac/reference/coverageplot"
+  },
+  "submit_Normalization": {
+    "description": "Applies TF-IDF normalization to account for differences in sequencing depth and peak frequency across cells. Run this step after cell filtering and before linear dimensionality reduction. Repeat it if the retained cell population changes.",
+    "default": "Not applicable",
+    "source": "SignacShiny workflow",
+    "guidance": "Run only after upstream inputs are ready.",
+    "reference": "https://stuartlab.org/signac/reference/runtfidf"
+  },
+  "submit_GeneActivity": {
+    "description": "Estimates gene activity by counting fragments overlapping annotated gene-associated regions. Complete this step before RNA-assay marker analysis, gene activity visualization or SingleR annotation. Ensure that the gene annotation matches the reference genome. These values represent inferred accessibility-based gene activity, not directly measured RNA expression.",
+    "default": "Not applicable",
+    "source": "SignacShiny workflow",
+    "guidance": "Run only after upstream inputs are ready.",
+    "reference": "https://stuartlab.org/signac/1.11.0/articles/pbmc_vignette"
+  },
+  "submit_FootPrinting": {
+    "description": "Aggregates Tn5 insertion patterns around occurrences of the selected motifs. Ensure that the required motif information, fragment data and reference genome are compatible before running. Consider sequencing coverage and Tn5 sequence bias when interpreting the resulting footprints.",
+    "default": "Not applicable",
+    "source": "SignacShiny workflow",
+    "guidance": "Run only after upstream inputs are ready.",
+    "reference": "https://stuartlab.org/signac/reference/footprint"
+  },
+  "help_DensityScatter": {
+    "description": "Each point represents a cell, and color indicates local cell density. Cells with both low peak counts and low TSS enrichment may have poor data quality. Inspect the overall distribution and unusual cell populations to guide the count and TSS thresholds in Cell Filtering.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_TSSPlot": {
+    "description": "This plot shows normalized chromatin accessibility around transcription start sites (TSSs). A clear central enrichment peak generally indicates stronger accessibility signals. Weak enrichment should be evaluated together with other QC metrics. Use per-cell TSS enrichment values, rather than this aggregate curve alone, to determine filtering thresholds.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_FragmentPlot": {
+    "description": "This plot shows the distribution of DNA fragment lengths. Short fragments are generally associated with nucleosome-free regions, while periodic peaks around 200, 400 and 600 bp reflect nucleosome-associated fragments. Inspect these patterns together with TSS enrichment to guide the Nucleosome Signal threshold in Cell Filtering.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_QCVlnPlot": {
+    "description": "Each violin shows the distribution of a QC metric across cells. Wider regions indicate a higher density of cells at those values. Examine the distribution and unusually high or low values to identify suitable filtering thresholds.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_QCVlnPlots": {
+    "description": "Inspect the QC distributions after filtering to evaluate whether low-quality cells have been removed while credible populations are retained. Compare the distributions and remaining cell numbers with the original data. More stringent filtering does not necessarily produce better biological results.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_DepthCorPlot": {
+    "description": "Shows the correlation between each LSI component and sequencing depth. Components with strong positive or negative correlations may primarily reflect technical variation. Inspect this plot before selecting dimensions for downstream analysis, particularly when deciding whether to exclude the first LSI component.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_ClusterDimPlot": {
+    "description": "Each point represents a cell, and colors indicate assigned clusters. Nearby cells generally have similar low-dimensional profiles. Examine cluster separation, population sizes and marker patterns together, as two-dimensional distances do not fully represent biological differences.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_OneVsRestResults": {
+    "description": "The table summarizes differences between a target cluster and all remaining cells:\n- avg_log2FC: direction and magnitude of the estimated difference.\n- pct.1: detection fraction in the target cluster.\n- pct.2: detection fraction in the remaining cells.\n- p_val: unadjusted P-value.\n- p_val_adj: P-value adjusted for multiple testing.\nPrioritize features supported by effect size, detection patterns, statistical evidence and biological relevance. Available columns may differ between statistical methods.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_FeaturePlot": {
+    "description": "Each point represents a cell, and its color indicates the accessibility or inferred gene activity of the selected feature. Examine whether the signal is concentrated in particular clusters or distributed across multiple populations. Check each panel's color scale before comparing different features.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_OneVsOneResults": {
+    "description": "Positive fold changes favor Ident.1, while negative fold changes favor Ident.2. The pct.1 and pct.2 columns show detection fractions in the corresponding populations. Check fold-change direction before selecting markers for GO or motif analysis.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_FM_VinPlot": {
+    "description": "Violin plots compare the distribution of accessibility or inferred gene activity between the selected populations. Wider regions indicate a higher density of cells at those values. Examine differences in detection and distribution rather than relying on the shape or maximum value alone.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_FM_FeaturePlot": {
+    "description": "Displays selected differential features on the existing low-dimensional embedding. Examine whether the feature distribution supports the differences observed between Ident.1 and Ident.2. Check individual color scales when comparing different features.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_AnnotationPlot": {
+    "description": "Colors or labels indicate predicted cell identities assigned using the selected reference dataset. These predictions are based on ATAC-derived gene activity rather than directly measured RNA expression. Validate uncertain or unexpected labels using known markers and reference coverage before drawing biological conclusions.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_GenomicRegionsPlot": {
+    "description": "The coverage tracks display aggregated chromatin accessibility across the selected genomic region for different cell populations. Examine signal differences at peaks and nearby gene annotations. Higher coverage may suggest greater accessibility, but does not independently establish gene expression or direct regulatory relationships.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_GO_Results": {
+    "description": "The plot summarizes biological functions enriched in the selected gene list. GeneRatio represents the proportion of eligible input genes associated with a term, while Count indicates the number of matching genes. Evaluate statistical significance, gene overlap and biological relevance together. Enrichment suggests functional associations rather than direct causal mechanisms.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_MotifResults1": {
+    "description": "Identifies DNA sequence motifs occurring more frequently in the selected peaks than in the background peak set. Evaluate enrichment magnitude and statistical significance together. Enriched motifs suggest potential regulatory factors but do not prove transcription factor binding or activity.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_MotifResults2": {
+    "description": "Shows motifs enriched within the selected population's differential peaks relative to the background peak set. Interpret motif enrichment according to the original comparison direction. Similar DNA motifs may correspond to multiple transcription factors, so additional evidence is needed to identify specific regulators.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  },
+  "help_FootPrintingPlot": {
+    "description": "The horizontal axis represents genomic distance from the motif center, while the vertical axis represents the corresponding insertion or footprint signal. Reduced insertion around motif centers may suggest protein occupancy. Compare patterns across populations while considering sequencing coverage and sequence bias. Footprints provide indirect evidence rather than direct proof of transcription factor binding.",
+    "default": "",
+    "source": "",
+    "guidance": "",
+    "reference": ""
+  }
+}

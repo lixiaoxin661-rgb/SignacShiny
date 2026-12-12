@@ -1,6 +1,11 @@
 set.seed(1234)
 
 server <- function(input,output,session){
+  # Per-session bindings for legacy superassignments.
+  .session_names <- c("CELL", "ClusterMarkers_result1", "FM_FeaturePlot", "FM_VinPlot", "FindAllMarkers_result", "FindMarkers_result1", "GO_Plot1", "GO_Plot2", "Ident11", "Ident12", "Ident13", "Ident41", "Ident42", "MotifTopMarkers1", "MotifTopMarkers2", "Motif_data1", "Motif_data2", "Selectdata", "Selectreference_data", "Species_type", "annotations", "assay1", "assay2", "assaysList", "cell_counts", "cell_counts_after", "cell_id", "cells", "clean", "clean_Clustering", "clean_Findallmarker", "clean_Findmarker", "clean_GO_analysis1", "clean_GO_analysis2", "clean_LDR", "clean_NLDR", "clean_Nor", "clean_annotation", "clean_filter", "clean_motif_all_table", "clean_motif_table", "dDimPlot", "dDimplot", "dbFeaturePlot", "enriched.motifs1", "enriched.motifs2", "f1", "f2", "f3", "f4", "feature_name", "feature_name_list", "features_counts", "fpFootPrintingPlot", "gene.activities", "gene_names_overlapping", "genesCols", "genesFeatures", "grGenomicRegionsPlot", "ident1", "ident1_ego1", "ident1_ego2", "ident2", "identsList", "marker_list_str2", "motif_markers2", "motifs", "motifs1", "motifs2", "motifs_1", "motifs_2", "mtMotifPlot1", "mtMotifPlot2", "open_ident", "open_ident1", "open_ident11", "open_ident2", "open_ident21", "pbmc", "pbmc1", "pbmc_exists", "pbmcs", "pbmcs_1", "peaksFeatures", "pref", "qcDensityScatterPlot", "qcFragmentHistogram", "qcTSSPlot", "qcVlnPlot", "qcVlnPlots", "selected_motif1", "selected_motif2", "selected_row", "sf_data", "start_positions", "unique_clusters")
+  for (.session_name in .session_names) assign(.session_name, NULL, envir = environment())
+  local({
+
   # server global var
   # base
   cat(R.Version()$version.string," \033[0m\n");
@@ -35,7 +40,7 @@ server <- function(input,output,session){
   assay1<<-NULL
   assay2<<-NULL
   marker_list_str2 <<-NULL
-  # Dynamic variables(动态变量)
+  # Session-specific variables
   assaysList <<- NULL
   identsList <<- NULL
   peaksFeatures <<- NULL
@@ -122,15 +127,15 @@ server <- function(input,output,session){
   metadata <- reactiveVal(NULL)
   MotifMarkers2<- reactiveVal(NULL)
   MotifMarkers1<- reactiveVal(NULL)
-  values<-reactiveValues(deDepthCorPlot=NULL)
-  values<-reactiveValues(Normalization=NULL)
-  # values<-reactiveValues(submit_GeneActivity=FALSE)
-  values<-reactiveValues(dpDimPlot=NULL)
-  values<-reactiveValues(submit_Clustering=NULL)
-  values<-reactiveValues(gene_name=NULL)
-  values<-reactiveValues(submit_ClusterMarkers=FALSE)
+  values <- reactiveValues(deDepthCorPlot=NULL, Normalization=NULL, dpDimPlot=NULL,
+   submit_Clustering=NULL, gene_name=NULL, submit_ClusterMarkers=FALSE)
   
   # values<-reactiveValues(SelectReference_data=NULL)
+ diff_results <- reactiveValues(rest=list(), pair=list())
+ invalidate_diff <- function(){
+   diff_results$rest <- list(); diff_results$pair <- list()
+   FindAllMarkers_result <<- NULL; FindMarkers_result1 <<- NULL
+ }
  # valuebox加载------------------------------------------------------------
   pref<<-reactiveVal(NULL)
   renderUIes <- function(qc,filter){  
@@ -155,12 +160,12 @@ server <- function(input,output,session){
       vbox_NDR=renderValueBox({
         color<-if (!is.null(values$dpDimPlot)) "yellow" else "orange"
         icon_name <- if (!is.null(values$dpDimPlot)) "check" else "hourglass-half"
-        valueBox(value=NULL,subtitle =tags$p("Dim Reduction &Clustering",style="font-size:14px;font-weight:bold"),
+        valueBox(value=NULL,subtitle =tags$p("Dim Reduction & Clustering",style="font-size:14px;font-weight:bold"),
                  color=color,icon = icon(icon_name,style = "font-size: 25px"))}),
       vbox_geneactivity = renderValueBox({
         color<-if (!is.null(gene.activities)) "yellow" else "orange"
         icon_name <- if (!is.null(gene.activities)) "check" else "hourglass-half" 
-        valueBox(value = NULL,subtitle =tags$p("Creat Gene Activity Matrix ",style = "font-size:14px;font-weight:bold"),
+        valueBox(value = NULL,subtitle =tags$p("Create Gene Activity Matrix ",style = "font-size:14px;font-weight:bold"),
                  color = color,
                  icon = icon(icon_name,style = "font-size: 25px"))}),
       vbox_findAllmaker=renderValueBox({
@@ -205,7 +210,14 @@ server <- function(input,output,session){
                  color=color,icon = icon(icon_name,style = "font-size: 25px"))})
     )} 
   
-  observeEvent(input$inTabset,{
+  observeEvent(input$step_navigation,{
+   targets <- c(load="strat",qc="one",filter_cell="ones",NDR="two",geneactivity="two",
+     findAllmaker="threeone",findIdentsmaker="threetwo",annotation="twos",calling_peak="four",
+     GO_plot="five",motifs_analysis="sixone",motifs_ident_analysis="sixtwo",footprint="seven")
+   step <- as.character(input$step_navigation)
+   if (length(step)==1L && step %in% names(targets)) updateTabItems(session,"inTabset",selected=unname(targets[[step]]))
+ })
+ observeEvent(input$inTabset,{
     if(input$inTabset=="one"){pref("tab1")}
     if(input$inTabset=="ones"){pref("tab2")}
     if(input$inTabset=="two"){pref("tab3")}
@@ -224,8 +236,12 @@ server <- function(input,output,session){
     for (name in names(ui_elements)) {  
       output[[paste0(name, "_", prefix)]] <- ui_elements[[name]]  
     }})
+  last_nav_status <- NULL
   observe({
     invalidateLater(1000)
+    nav_status <- c(!is.null(pbmc),!is.null(qcFragmentHistogram),!is.null(qcTSSPlot),!is.null(qcVlnPlots),!is.null(values$dpDimPlot),!is.null(gene.activities),!is.null(FindAllMarkers_result),!is.null(FindMarkers_result1),!is.null(cells),!is.null(grGenomicRegionsPlot),!is.null(ident1_ego1),!is.null(enriched.motifs1),!is.null(enriched.motifs2),!is.null(fpFootPrintingPlot))
+    if (identical(nav_status, last_nav_status)) return(invisible(NULL))
+    last_nav_status <<- nav_status
     if(!is.null(gene.activities) || !is.null(pbmc) || !is.null(qcFragmentHistogram) || !is.null(qcTSSPlot) || !is.null(qcVlnPlots)|| !is.null(values$dpDimPlot)|| !is.null(FindAllMarkers_result)
        || !is.null(FindMarkers_result1)|| !is.null(cells)|| !is.null(grGenomicRegionsPlot)|| !is.null(enriched.motifs1)
        || !is.null(enriched.motifs2)|| !is.null(ident1_ego1)|| !is.null(fpFootPrintingPlot)){
@@ -282,6 +298,102 @@ server <- function(input,output,session){
     if (input$inTabset == "strat"){
     }
   })
+
+  # File upload validation -----------------------------------
+  upload_ids <- c(
+    "fileMatrix",
+    "fileFragments",
+    "fileFragmentsTbi",
+    "fileSinglecell"
+  )
+
+  upload_names <- c(
+    "Raw Data",
+    "Fragments File",
+    "Index",
+    "Metadata"
+  )
+
+  upload_pending <- reactiveVal(list())
+
+  uploaded_path <- function(file) {
+    if (is.null(file) ||
+        NROW(file) != 1L ||
+        is.null(file$datapath)) {
+      return("")
+    }
+
+    as.character(file$datapath[1])
+  }
+
+  observeEvent(input$Selectdata, {
+    if (identical(input$Selectdata, "Custom Data")) {
+      previous_paths <- lapply(
+        upload_ids,
+        function(id) uploaded_path(input[[id]])
+      )
+
+      upload_pending(
+        setNames(previous_paths, upload_ids)
+      )
+    } else {
+      upload_pending(list())
+    }
+  }, priority = 100)
+
+  observeEvent(input$upload_started, {
+    id <- as.character(input$upload_started)
+
+    if (length(id) != 1L ||
+        !id %in% upload_ids) {
+      return()
+    }
+
+    pending <- upload_pending()
+    pending[[id]] <- uploaded_path(input[[id]])
+    upload_pending(pending)
+
+  }, priority = 100, ignoreInit = TRUE)
+
+  upload_ready <- reactive({
+    pending <- upload_pending()
+
+    ready <- vapply(upload_ids, function(id) {
+
+      file <- input[[id]]
+      path <- uploaded_path(file)
+
+      if (is.na(path) ||
+          !nzchar(path) ||
+          identical(path, pending[[id]]) ||
+          !file.exists(path)) {
+        return(FALSE)
+      }
+
+      actual_size <- file.info(path)$size
+
+      !is.null(file$size) &&
+        is.finite(file$size[1]) &&
+        file$size[1] > 0 &&
+        is.finite(actual_size) &&
+        actual_size == file$size[1]
+
+    }, logical(1))
+
+    setNames(ready, upload_names)
+  })
+
+  observe({
+    ready <- identical(input$Selectdata, "Example Data") ||
+      (identical(input$Selectdata, "Custom Data") &&
+       all(upload_ready()))
+
+    shinyjs::toggleState(
+      "submit_Start",
+      condition = ready
+    )
+  })
+
   # 数据加载--------------------------------------------------------
   observe({
     if(input$Selectdata == "Custom Data"){
@@ -290,7 +402,7 @@ server <- function(input,output,session){
       # shinyjs::enable("SelectRefer_data")
       output$FileInputs <- renderUI({
         tagList(
-          fileInput("fileMatrix", "Raw Data：", placeholder = "filtered_peak_bc_matrix.h5",accept = c('.h5', '.h5ad', '.h5seurat', '.rds')),
+          fileInput("fileMatrix", "Raw Data：", placeholder = "filtered_peak_bc_matrix.h5",accept = ".h5"),
           fileInput("fileFragments", "Fragments File：",placeholder="fragments.tsv.gz", accept = c("*/*")),
           fileInput("fileFragmentsTbi", "Index：",placeholder="fragments.tsv.gz.tbi", accept = c(".tbi")),
           fileInput("fileSinglecell","Metadata：",placeholder= "singlecell.csv", accept = c(".csv"))
@@ -321,65 +433,72 @@ server <- function(input,output,session){
       }
   })
  
-  observeEvent(input$submit_Start,{
+  load_summary <- reactiveVal(NULL)
+ output$load_data_summary <- renderUI({
+   x <- load_summary()
+   if (is.null(x)) return(NULL)
+   tags$div(class="load-data-summary",
+     tags$strong("Loaded data summary"),
+     tags$div(paste("Cells:",x$cells," | Peaks:",x$peaks)),
+     tags$div(paste("Species:",x$species," | Reference genome:",x$genome)),
+     tags$div(paste("Gene annotation:",x$annotation," | QC:",x$qc)),
+     tags$div(paste("Load and QC time:",round(x$elapsed,1),"seconds")))
+ })
+ observeEvent(input$submit_Start,{
     run_step("Start",{
+ load_started_at <- Sys.time()
     cat("\033[31m","Create SeuratObject! \033[0m\n");
     id<-showNotification("Load Data Running...", duration = NULL,closeButton = FALSE)
     on.exit(removeNotification(id), add = TRUE)
-    clean(T)
-    print(input$inTabset)
+    if (identical(input$Selectdata, "Custom Data") &&
+        !all(upload_ready())) {
+
+      missing_names <- names(upload_ready())[!upload_ready()]
+
+      showNotification(
+        paste(
+          "Please complete the uploads:",
+          paste(missing_names, collapse = ", ")
+        ),
+        type = "warning",
+        duration = 8
+      )
+
+      return(invisible(NULL))
+    }
+
+    clean(TRUE)
+
+    # Reset input state before loading another dataset.
+    count(NULL)
+    metadata(NULL)
+    load_summary(NULL)
+
+    invalidate_diff()
     if(input$Selectdata == "Example Data"){
       removePopover(session, "Selectdata")
-      print("...............................111")
       progressSweetAlert(
         session = session,
         id = "simulationProgress1",
-        title = div("Load Data Runing...,",br(),
+        title = div("Load Data Running...,",br(),
                     "It will take some time, please be patient and wait..."),
-        display_pct = TRUE,
+        display_pct = FALSE,
         value = 1
       )
-      Sys.sleep(0.8)
-      for (i in 1:20) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress1",
-          value = i,
-          title = "Load Data Runing...",
-          total = 99
-        )
-        Sys.sleep(0.1)
-      }
+      
+      
       pbmc<<-readRDS("data/pbmc.RDS")
-      for (i in 20:75) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress1",
-          value = i,
-          title = "Load Data Runing...",
-          total = 99
-        )
-        Sys.sleep(0.1)
-      }
+      
       print(pbmc)
       sf_data<<-"BSgenome.Hsapiens.UCSC.hg19"
       pbmc[['peaks']] #[[]]用于获取列表中的元素
       print(head(Annotation(pbmc),2))
       print(pbmc)
-      for (i in 75:99) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress1",
-          value = i,
-          title = "Load Data Runing...",
-          total = 99
-        )
-        Sys.sleep(0.1)
-      }
+      
       print(colnames(pbmc@meta.data))
-      print(ls())
       pbmc_exists <<- T
-      updateProgressBar(session = session,id = "simulationProgress1",title = "Load Data Runing...",value = 100)
+      prepare_qc_plots()
+      updateProgressBar(session = session,id = "simulationProgress1",title = "Load Data Running...",value = 100)
       closeSweetAlert(session = session)
       sendSweetAlert(  
         title = "Done",  
@@ -391,69 +510,127 @@ server <- function(input,output,session){
       shinyjs::enable(selector = ".sidebar li a[data-value='one']")
       js.1 <- '
             $(document).ready(function(){
-              // 获取菜单2的禁用状态
+              // Update the disabled navigation item.
                 $("a[data-value=one]").css("color", "#E6E7E8");
             });
           '
       shinyjs::runjs(js.1)
       updateTabItems(session, "inTabset", selected = "one")
     }
+
     if(input$Selectdata == "Custom Data"){
       progressSweetAlert(
         session = session,
         id = "simulationProgress2",
-        title = div("Load Data Runing...,",br(),
+        title = div("Load Data Running...,",br(),
                     "It will take some time, please be patient and wait..."),
-        display_pct = TRUE,
+        display_pct = FALSE,
         value = 1
       )
-      Sys.sleep(0.8)
-      for (i in 1:20) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress1",
-          value = i,
-          title = "Load Data Runing...",
-          total = 100
-        )
-        Sys.sleep(0.1)
-      }
-      print("-----------------------------------222")
+      
+      
       req(input$fileMatrix, input$fileFragments, input$fileFragmentsTbi, input$fileSinglecell)
       # 创建一个临时文件夹
-      tempFolder <- tempdir()
-      # 将上传的文件保存到临时文件夹中
-      f1 <<- file.path(tempFolder, input$fileMatrix$name)
-      f2 <<- file.path(tempFolder, input$fileFragments$name)
-      f3 <<- file.path(tempFolder, input$fileFragmentsTbi$name)
-      f4 <<- file.path(tempFolder, input$fileSinglecell$name)
-      print(f4)
-      # 将文件移动到临时文件夹中
-      file.copy(input$fileMatrix$datapath, f1)
-      file.copy(input$fileFragments$datapath, f2)
-      file.copy(input$fileFragmentsTbi$datapath, f3)
-      file.copy(input$fileSinglecell$datapath, f4)
-      print("2")
-      tryCatch({
-        count(Read10X_h5(f1))
-      },error = function(e){
-        print(e)
-      })
-      tryCatch({
-        metadata(read.csv(f4,header = TRUE, row.names = 1))
-      },error = function(e){
-        print(e)
-      })
-      for (i in 20:35) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress2",
-          value = i,
-          title = "Load Data Runing...",
-          total = 100
-        )
-        Sys.sleep(0.1)
+      # Create an independent directory for each dataset load.
+      tempFolder <- tempfile(
+        pattern = "signacshiny_upload_",
+        tmpdir = tempdir()
+      )
+
+      if (!dir.create(tempFolder, mode = "0700")) {
+        stop("Could not create the temporary upload directory.")
       }
+
+      # Keep fragment files available for the current session.
+      local({
+        upload_folder <- tempFolder
+
+        session$onSessionEnded(function() {
+          if (dir.exists(upload_folder)) {
+            unlink(upload_folder, recursive = TRUE)
+          }
+        })
+      })
+
+      # Standard names keep the fragment file and index matched.
+      f1 <<- file.path(tempFolder, "matrix.h5")
+      f2 <<- file.path(tempFolder, "fragments.tsv.gz")
+      f3 <<- file.path(tempFolder, "fragments.tsv.gz.tbi")
+      f4 <<- file.path(tempFolder, "singlecell.csv")
+      # 将文件移动到临时文件夹中
+      load_started_at <- Sys.time()
+      load_checkpoint <- function(step) {
+        elapsed <- as.numeric(difftime(Sys.time(), load_started_at, units = "secs"))
+        message(sprintf("[Load Data] %s (%.1f s)", step, elapsed))
+        stage_values <- c("Input files staged" = 10, "Matrix and metadata read" = 25,
+                          "Chromatin assay built" = 40, "Seurat object and annotations built" = 55,
+                          "Nucleosome signal calculated" = 70, "TSS enrichment calculated" = 85,
+                          "QC plots prepared" = 95)
+        updateProgressBar(session = session, id = "simulationProgress2",
+                          title = paste("Load Data:", step), value = unname(stage_values[[step]]))
+      }
+      stage_uploaded_file <- function(source_path, target_path) {
+        linked <- suppressWarnings(file.link(source_path, target_path))
+        if (!isTRUE(linked) && !isTRUE(file.copy(source_path, target_path))) {
+          stop(sprintf("Could not stage uploaded file: %s", basename(target_path)))
+        }
+      }
+      stage_uploaded_file(input$fileMatrix$datapath, f1)
+      stage_uploaded_file(input$fileFragments$datapath, f2)
+      stage_uploaded_file(input$fileFragmentsTbi$datapath, f3)
+      stage_uploaded_file(input$fileSinglecell$datapath, f4)
+      load_checkpoint("Input files staged")
+      input_data <- tryCatch({
+
+        matrix_data <- Read10X_h5(f1)
+
+        cell_metadata <- read.csv(
+          f4,
+          header = TRUE,
+          row.names = 1
+        )
+
+        if (length(dim(matrix_data)) != 2L ||
+            any(dim(matrix_data) == 0L)) {
+          stop("The input must contain a non-empty peak-by-cell matrix.")
+        }
+
+        if (nrow(cell_metadata) == 0L) {
+          stop("The cell metadata file is empty.")
+        }
+
+        if (!all(colnames(matrix_data) %in% rownames(cell_metadata))) {
+          stop("Matrix barcodes do not match the cell metadata.")
+        }
+
+        list(
+          matrix = matrix_data,
+          metadata = cell_metadata
+        )
+
+      }, error = function(e) {
+
+        message("[Input validation] ", conditionMessage(e))
+
+        closeSweetAlert(session = session)
+
+        sendSweetAlert(
+          session = session,
+          title = "Data loading failed",
+          text = conditionMessage(e),
+          type = "error"
+        )
+
+        NULL
+      })
+
+      if (is.null(input_data)) {
+        return(invisible(NULL))
+      }
+
+      count(input_data$matrix)
+      metadata(input_data$metadata)
+      
       # updateProgressBar(session = session,id = "simulationProgress2",value = 20)
       tryCatch({
         # counts <- count()
@@ -461,6 +638,7 @@ server <- function(input,output,session){
         print(input$fileFragments$datapath)
         print(input$fileFragmentsTbi$datapath)
         cat("\033[31m","  CreateChromatinAssay1! \033[0m\n");
+        load_checkpoint("Matrix and metadata read")
         chrom_assay <-CreateChromatinAssay(
             counts = count(),
             sep = c(":", "-"),
@@ -469,15 +647,9 @@ server <- function(input,output,session){
             min.cells = 10,
             min.features = 200)
         cat("\033[31m","  CreateSeuratObject! \033[0m\n");
+        load_checkpoint("Chromatin assay built")
         pbmc <<- CreateSeuratObject(counts = chrom_assay, assay = "peaks", meta.data = metadata())
-        for (i in 35:50 ){
-          updateProgressBar(
-            session = session,
-            id = "simulationProgress2",
-            value = i,
-            title = "Load Data Runing...",
-            total = 100)
-          Sys.sleep(0.1)} 
+         
         cat("\033[31m","  Add Gene annotation to SeuratObject! \033[0m\n");
         if(input$SelectRefer_data=="EnsDb.Hsapiens.v86"){
           print(startsWith(rownames(pbmc@assays[["peaks"]]@data)[1], "chr"))
@@ -513,42 +685,47 @@ server <- function(input,output,session){
         }
         rm(metadata,chrom_assay,annotations)
         pbmc_exists <<- T
-        for (i in 50:65) {
-          updateProgressBar(session = session,id = "simulationProgress2",value = i,title = "Load Data Runing...",total = 100)
-          Sys.sleep(0.1)
-          }
-        pbmc <<- NucleosomeSignal(object = pbmc)
-        pbmc <<- TSSEnrichment(object = pbmc, fast = FALSE)
-        for (i in 65:90) {
-          updateProgressBar(
-            session = session,id = "simulationProgress2",value = i,title = "Load Data Runing...",total = 100)
-            Sys.sleep(0.1)
-        }
-        pbmc$pct_reads_in_peaks <<- pbmc$peak_region_fragments / pbmc$passed_filters * 100
-        for (i in 90:98) {
-          updateProgressBar(
-            session = session,
-            id = "simulationProgress2",
-            value = i,
-            title = "Load Data Runing...",
-            total = 100
-          )
-          Sys.sleep(0.1)
-        }
-        pbmc$blacklist_ratio <<- pbmc$blacklist_region_fragments / pbmc$peak_region_fragments
         
-        updateProgressBar(session = session, id = "simulationProgress2", title = "Load Data Runing...",value = 100 )
+        load_checkpoint("Seurat object and annotations built")
+        pbmc <<- NucleosomeSignal(object = pbmc)
+        load_checkpoint("Nucleosome signal calculated")
+        pbmc <<- TSSEnrichment(object = pbmc, fast = FALSE)
+        
+        load_checkpoint("TSS enrichment calculated")
+        pbmc$pct_reads_in_peaks <<- ifelse(is.finite(pbmc$passed_filters) & pbmc$passed_filters > 0, pbmc$peak_region_fragments / pbmc$passed_filters * 100, NA_real_)
+        
+        pbmc$blacklist_ratio <<- ifelse(is.finite(pbmc$peak_region_fragments) & pbmc$peak_region_fragments > 0, pbmc$blacklist_region_fragments / pbmc$peak_region_fragments, NA_real_)
+ invalidate_diff()
+ prepare_qc_plots()
+      load_checkpoint("QC plots prepared")
+ load_summary(list(cells=ncol(pbmc),peaks=tryCatch(nrow(pbmc[["peaks"]]),error=function(e) NA_integer_),species=if(identical(Species_type,"Mus")) "Mouse" else "Human",genome=switch(as.character(input$SelectRefer_data),"EnsDb.Hsapiens.v75"="hg19","EnsDb.Hsapiens.v86"="GRCh38","EnsDb.Mmusculus.v79"="mm10","Not recorded"),annotation=as.character(input$SelectRefer_data),qc=if(all(c("TSS.enrichment","nucleosome_signal","pct_reads_in_peaks","blacklist_ratio") %in% colnames(pbmc@meta.data))) "Calculated" else "Incomplete",elapsed=as.numeric(difftime(Sys.time(),load_started_at,units="secs"))))
+        
+        updateProgressBar(session = session, id = "simulationProgress2", title = "Load Data Running...",value = 100 )
         closeSweetAlert(session = session)
         sendSweetAlert(title = "Done",text = "Load Data Completed",type = "success")
         showNotification("Load Data End of run！", type = "message")
         shinyjs::enable(selector = ".sidebar li a[data-value='one']")
         js.1 <- '$(document).ready(function(){
-              // 获取菜单2的禁用状态
+              // Update the disabled navigation item.
                 $("a[data-value=one]").css("color", "#E6E7E8");});'
         shinyjs::runjs(js.1)
         updateTabItems(session, "inTabset", selected = "one")
-      },error = function(e){
-        print(e)
+      }, error = function(e) {
+
+        # Report failures to both server logs and the user.
+        message("[Load Data ERROR] ", conditionMessage(e))
+
+        pbmc_exists <<- FALSE
+
+        closeSweetAlert(session = session)
+
+        sendSweetAlert(
+          session = session,
+          title = "Data loading failed",
+          text = conditionMessage(e),
+          type = "error"
+        )
+
       })}
       output$vbox_cell_tab1<-renderValueBox({
         if(!is.null(pbmc)){
@@ -560,79 +737,125 @@ server <- function(input,output,session){
     })
   })
  #Quality control-----------------------------------------------
-  observeEvent(input$submit_Qualitycontrol,{
-    # 显示运行中的通知消息
-    run_step("Qualitycontrol",{
-    id<-showNotification("Quality Control Running...", duration = NULL,closeButton = FALSE)
-    on.exit(removeNotification(id), add = TRUE)
+  prepare_qc_plots <- function() {
+
+    req(pbmc)
+
+    # Calculate QC plots once for the loaded dataset.
+    if (identical(input$Selectdata, "Example Data")) {
+
+      density_plot <- readRDS("data/qcDensityScatterPlot.rds")
+      tss_plot <- readRDS("data/qcTSSPlot.rds") + NoLegend()
+      fragment_plot <- readRDS("data/qcFragmentHistogram.rds")
+
+    } else if (identical(input$Selectdata, "Custom Data")) {
+
+      density_plot <- Signac::DensityScatter(
+        pbmc,
+        x = "nCount_peaks",
+        y = "TSS.enrichment",
+        log_x = TRUE,
+        quantiles = TRUE
+      )
+
+      tss_plot <- Signac::TSSPlot(pbmc) + NoLegend()
+
+      if (identical(sf_data, "BSgenome.Hsapiens.NCBI.GRCh38")) {
+
+        fragment_plot <- Signac::FragmentHistogram(
+          object = pbmc,
+          region = "1-1-2000000"
+        )
+
+      } else if (sf_data %in% c(
+        "BSgenome.Hsapiens.UCSC.hg19",
+        "BSgenome.Hsapiens.UCSC.hg38"
+      )) {
+
+        fragment_plot <- Signac::FragmentHistogram(
+          object = pbmc
+        )
+
+      } else if (identical(
+        sf_data,
+        "BSgenome.Mmusculus.UCSC.mm10"
+      )) {
+
+        fragment_plot <- Signac::FragmentHistogram(
+          object = pbmc,
+          region = "chr1-1-10000000"
+        )
+
+      } else {
+
+        stop("Unsupported reference genome.", call. = FALSE)
+
+      }
+
+    } else {
+
+      stop("Unsupported data source.", call. = FALSE)
+
+    }
+
+    # Prepare the QC violin plot before cell filtering.
+    violin_plot <- Seurat::VlnPlot(
+      pbmc,
+      features = c(
+        "nCount_peaks",
+        "TSS.enrichment",
+        "blacklist_ratio",
+        "nucleosome_signal",
+        "pct_reads_in_peaks"
+      ),
+      pt.size = Seurat:::AutoPointSize(data = pbmc),
+      ncol = 5
+    )
+
+    # Store the completed plots in the current session.
+    qcDensityScatterPlot <<- density_plot
+    qcTSSPlot <<- tss_plot
+    qcFragmentHistogram <<- fragment_plot
+    qcVlnPlot <<- violin_plot
+
+    # Render cached plots without recalculating QC.
     output$QCDSPlot <- renderPlot({
-      cat("\033[31m","QC:DSPlot \033[0m\n");
-      if(input$Selectdata == "Example Data"){
-        qcDensityScatterPlot<<-readRDS("data/qcDensityScatterPlot.rds")
-      }
-      if(input$Selectdata == "Custom Data"){
-        qcDensityScatterPlot <<- DensityScatter(pbmc, x = 'nCount_peaks', y = 'TSS.enrichment', log_x = TRUE, quantiles = TRUE)
-      }
-      return(qcDensityScatterPlot)
+      print(density_plot)
     })
+
     output$QCtssPlot <- renderPlot({
-      cat("\033[31m","  QC:TSSPlot \033[0m\n");
-      if(input$Selectdata == "Example Data"){
-        print("Example data")
-        qcTSSPlot<<-readRDS("data/qcTSSPlot.rds")+ NoLegend()
-      }
-      if(input$Selectdata == "Custom Data"){
-        qcTSSPlot <<- TSSPlot(pbmc) + NoLegend()
-      }
-      print(qcTSSPlot)
+      print(tss_plot)
     })
+
     output$QCFragmentPlot <- renderPlot({
-      cat("\033[31m","  QC:FragmentHistogram \033[0m\n");
-      if(input$Selectdata == "Example Data"){
-        qcFragmentHistogram<<-readRDS("data/qcFragmentHistogram.rds")
-      }
-      if(input$Selectdata == "Custom Data"){
-        if(sf_data=="BSgenome.Hsapiens.NCBI.GRCh38"){
-          qcFragmentHistogram <<- FragmentHistogram(object = pbmc,region = "1-1-2000000")
-          print("GRCH38")
-        }
-        if(sf_data=="BSgenome.Hsapiens.UCSC.hg19"||sf_data=="BSgenome.Hsapiens.UCSC.hg38"){
-          qcFragmentHistogram <<- FragmentHistogram(object = pbmc)
-          print("hg")
-        }
-        if(sf_data=="BSgenome.Mmusculus.UCSC.mm10"){
-          qcFragmentHistogram <<- FragmentHistogram(object = pbmc,region = "chr1-1-10000000")
-          print("mm10")
-        }
-      }
-      print(qcFragmentHistogram)
+      print(fragment_plot)
     })
-    showNotification("Quality Control End of run！", type = "message")
+
     output$QCVlnPlot <- renderPlot({
-      id<-showNotification("Filter Cells Running...", duration = NULL,closeButton = FALSE)
-      on.exit(removeNotification(id), add = TRUE)
-      cat("\033[31m","  QC:VlnPlot \033[0m\n");
-      qcVlnPlot <<- VlnPlot(pbmc,features = c('peak_region_fragments','TSS.enrichment', 'blacklist_ratio', 'nucleosome_signal','pct_reads_in_peaks'),
-                            pt.size = Seurat:::AutoPointSize(data = pbmc),ncol = 5)
-      print(qcVlnPlot)
+      print(violin_plot)
     })
-    updateTabsetPanel(session,"qVinplot",selected = "Before Filter")
-    # output$text.cellsremain1<-renderText({
-    #   if(!is.null(pbmc)){
-    #     if(!is.null(pbmc@meta.data)){
-    #       cell_counts<<-length( pbmc@meta.data[["peak_region_fragments"]])
-    #       paste(cell_counts,"cells uploaded")}}
-    # })
-    
-    
-    shinyjs::enable(selector = ".sidebar li a[data-value='ones']")
-    js.2 <- '$(document).ready(function(){
-              // 获取菜单2的禁用状态
-                $("a[data-value=ones]").css("color", "#E6E7E8");});'
-    shinyjs::runjs(js.2)
-  })
-  })
-  #FilterCell-----------------------------------------------------------------
+
+    updateTabsetPanel(
+      session,
+      "qVinplot",
+      selected = "Before Filter"
+    )
+
+    # Enable cell filtering after successful QC.
+    shinyjs::enable(
+      selector = ".sidebar li a[data-value='ones']"
+    )
+
+    shinyjs::runjs(
+      "$('a[data-value=ones]').css('color', '#E6E7E8');"
+    )
+
+    message("[QC] Quality control plots prepared successfully.")
+
+    invisible(TRUE)
+  }
+
+    #FilterCell-----------------------------------------------------------------
   observeEvent(input$submit_FilterCells,{
     run_step("FilterCells",{
     id<-showNotification("Filter Cells Running...", duration = NULL,closeButton = FALSE)
@@ -649,7 +872,7 @@ server <- function(input,output,session){
     output$QCVlnPlots <- renderPlot({
         input$submit_FilterCells
         cat("\033[31m","  QC:VlnPlots \033[0m\n");
-        qcVlnPlots <<- VlnPlot(pbmcs_1,features = c('peak_region_fragments','TSS.enrichment', 'blacklist_ratio', 'nucleosome_signal','pct_reads_in_peaks'),
+        qcVlnPlots <<- VlnPlot(pbmcs_1,features = c('nCount_peaks','TSS.enrichment', 'blacklist_ratio', 'nucleosome_signal','pct_reads_in_peaks'),
                                pt.size = Seurat:::AutoPointSize(data = pbmc),ncol = 5)
         print(qcVlnPlots)
         print(pbmcs_1)    
@@ -664,7 +887,7 @@ server <- function(input,output,session){
     showNotification("Filter Cells End of run！", type = "message")
     shinyjs::enable(selector = ".sidebar li a[data-value='two']")
     js.3 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=two]").css("color", "#E6E7E8");});'
     shinyjs::runjs(js.3)
   })
@@ -754,35 +977,26 @@ server <- function(input,output,session){
       updateSliderInput(session,"umapdim", label = "UMAP/T-SNE Dims:", min = 0, max = 50,value = c(2,input$umapdim[2]))
     }
   })
-  observeEvent(input$reduction_method,{
-    if(input$reduction_method!="UMAP"){
-      updateRadioButtons(session,'reduction_method',label = "None Linear Dimension Reduction Method：",selected = "T-SNE")
-    }
-    if(input$reduction_method!="T-SNE"){
-      updateRadioButtons(session,'reduction_method',label = "None Linear Dimension Reduction Method：",selected = "UMAP")
-    }
-  })
+  
   observeEvent(input$submit_NLDR,{
+   if (is.null(pbmcs_1) || !("lsi" %in% SeuratObject::Reductions(pbmcs_1))) {
+     showNotification("Run LSI before UMAP or t-SNE.",type="error"); return()
+   }
+   dims <- input$umapdim
+   available_dims <- ncol(SeuratObject::Embeddings(pbmcs_1[["lsi"]]))
+   if (length(dims)!=2L || any(!is.finite(dims)) || dims[1]<1 || dims[1]>dims[2] || dims[2]>available_dims) {
+     showNotification(paste("Select LSI dimensions between 1 and",available_dims),type="error"); return()
+   }
     run_step("NLDR",{
     clean_NLDR(TRUE)
     print(values$submit_Clustering)
-    print("-------------------------dd----------------")
     progressSweetAlert( session = session,id = "simulationProgress3",
-                        title = div("None Linear Dimensional Reduction Running..,",br(),"It will take some time, please be patient and wait..."),
-                        display_pct = TRUE,value = 10)
-    Sys.sleep(0.8)
-    id<-showNotification("None Linear Dimensional Reduction Running...", duration = NULL,closeButton = FALSE)
+                        title = div("Nonlinear Dimensionality Reduction Running..,",br(),"It will take some time, please be patient and wait..."),
+                        display_pct = FALSE,value = 10)
+    
+    id<-showNotification("Nonlinear Dimensionality Reduction Running...", duration = NULL,closeButton = FALSE)
     on.exit(removeNotification(id), add = TRUE)
-    for (i in 10:25) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress3",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
       if(input$reduction_method=="UMAP"){
         cat("\033[31m","Nonlinear dimensionality reduction! \033[0m\n");
         cat("\033[31m","  RunUMAP \033[0m\n");
@@ -800,37 +1014,18 @@ server <- function(input,output,session){
           print(values$NdpDimPlot)
         })
       }
-      for (i in 25:55) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress3",
-          value = i,
-          title = "It will take some time, please be patient and wait...",
-          total = 100
-        )
-        Sys.sleep(0.1)
-      }
+      
       cat("\033[31m","Clustering! \033[0m\n");
       cat("\033[31m","  FindNeighbors \033[0m\n");
       pbmcs_1<<- FindNeighbors(object = pbmcs_1,reduction = 'lsi', dims = c(input$umapdim[1]:input$umapdim[2]))  ;
-    for (i in 55:100) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress3",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     closeSweetAlert(session = session)
     sendSweetAlert(session = session,title = "DONE",
-                   text = "None Linear Dimensional Reduction completed!",
+                   text = "Nonlinear Dimensionality Reduction completed!",
                    type = "success")
     values$submit_Clustering<<-"start"
     print(values$submit_Clustering)
-    print("------------------------de--------------------")
-    showNotification("None Linear Dimensional Reduction End of run！", type = "message")
+    showNotification("Nonlinear Dimensionality Reduction End of run！", type = "message")
     
   })
   })
@@ -850,6 +1045,7 @@ server <- function(input,output,session){
     clean_Clustering(T)
     cat("\033[31m","  FindClusters \033[0m\n");
     pbmcs<<- FindClusters(object = pbmcs_1, verbose = FALSE, algorithm = as.integer(input$clusteralgorithm),resolution = c(seq(0,2,.1)))
+ invalidate_diff()
     if(input$reduction_method=="T-SNE"){
     values$dpDimPlot <<- DimPlot(object = pbmcs, label = TRUE,reduction = "tsne",label.size=8,group.by = paste0("peaks_snn_res.",input$resolution))
     }
@@ -882,12 +1078,12 @@ server <- function(input,output,session){
       }
 
     js.4 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=threeone]").css("color", "#E6E7E8");});'
     shinyjs::runjs(js.4)
     shinyjs::enable(selector = ".sidebar li a[data-value='threeone']")
     js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#E6E7E8");});'
     shinyjs::runjs(js.41)
     shinyjs::enable(selector = ".sidebar li a[data-value='threetwo']")
@@ -913,44 +1109,17 @@ server <- function(input,output,session){
     run_step("GeneActivity",{
     progressSweetAlert( session = session,id = "simulationProgress4",
                         title = div("Gene Activity Matrix Running..,",br(),"It will take some time, please be patient and wait..."),
-                        display_pct = TRUE,value = 10)
-    Sys.sleep(0.8)
+                        display_pct = FALSE,value = 10)
+    
     id<-showNotification("Gene Activity Matrix Running...", duration = NULL,closeButton = FALSE)
     on.exit(removeNotification(id), add = TRUE)
     cat("\033[31m","Create Gene Activity Matrix! \033[0m\n");
     gene.activities <<- GeneActivity(pbmcs)
-    for (i in 10:30) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress4",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     pbmcs[['RNA']] <<- CreateAssayObject(counts = gene.activities)   ;rm(gene.activities)
-    for (i in 30:50) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress4",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     pbmcs <<- NormalizeData(pbmcs, assay = 'RNA', normalization.method = 'LogNormalize',scale.factor = median(pbmcs$nCount_RNA))
-    for (i in 50:80) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress4",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     if(!is.null(pbmcs)){
       assaysList <<- as.list(names(pbmcs@assays)); names(assaysList) <- names(pbmcs@assays)
       identsList <<- as.list(colnames(pbmcs@meta.data)[unlist(purrr::map(colnames(pbmcs@meta.data),function(x){is.factor(pbmcs@meta.data[[x]])}))]);
@@ -979,16 +1148,7 @@ server <- function(input,output,session){
         }
       }
       
-    for (i in 80:100) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress4",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     closeSweetAlert(session = session)
     sendSweetAlert(session = session,title = "DONE",
                    text = "Gene Activity Matrix  completed!",type = "success",)
@@ -998,7 +1158,7 @@ server <- function(input,output,session){
       if(!is.null(pbmcs[['RNA']])){
         shinyjs::enable(selector = ".sidebar li a[data-value='twos']")
         js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#E6E7E8");});'
         shinyjs::runjs(js.3.1)
       }
@@ -1009,14 +1169,23 @@ server <- function(input,output,session){
   })
 
   # FindAllMarkers genes/peaks---------------------------------------------
-  observeEvent(input$submit_FindAllMarkers,{
+  observe({
+   req(input$AssayRadio1)
+   FindAllMarkers_result <<- diff_results$rest[[as.character(input$AssayRadio1)]]
+ })
+ observe({
+   req(input$AssayRadio2,input$Ident11,input$Ident12)
+   key <- paste(input$AssayRadio2,input$Ident11,input$Ident12,sep="|")
+   FindMarkers_result1 <<- diff_results$pair[[key]]
+ })
+ observeEvent(input$submit_FindAllMarkers,{
     run_step("FindAllMarkers",{
     clean_Findallmarker(TRUE)
     values$submit_ClusterMarkers<-FALSE
     progressSweetAlert(session = session,id = "simulationProgress5",
                        title = div("Find All Markers Running...,",br(),"It will take some time, please be patient and wait..."),
-                       display_pct = TRUE,value =10)
-    Sys.sleep(0.8)
+                       display_pct = FALSE,value =10)
+    
     id<-showNotification("Find All Markers Running...", duration = NULL,closeButton = FALSE)
     on.exit(removeNotification(id), add = TRUE)
     cat("\033[31m","FindAllMarkers! \033[0m\n");
@@ -1028,60 +1197,43 @@ server <- function(input,output,session){
     Idents(pbmcs) <- paste0("peaks_snn_res.",input$resolution)
     # if(assay=="peaks"){Idents(pbmcs) <- paste0("peaks_snn_res.",input$resolution)}
     # if(assay=="RNA"){Idents(pbmcs) <- paste0("RNA_snn_res.",input$resolution)}
-    for (i in 10:25) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress5",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     if(assay1=="peaks"){
       updateSelectizeInput(inputId="FeaturePlot_gene_select",label="Peaks Name:",server = T,
-                           choices=sort(rownames(pbmcs@assays$peaks@data)),options = list(maxItems=6),selected =sort(rownames(pbmcs@assays$peaks@data))[1] )
+                           choices=sort(rownames(pbmcs@assays$peaks@data)),options = list(maxItems = 6),selected =sort(rownames(pbmcs@assays$peaks@data))[1] )
       FindAllMarkers_result<<-FindAllMarkers(pbmcs,logfc.threshold = logfc, assay = "peaks",
                                              min.pct = minPct, only.pos = onlyPos, verbose = T,
                                              test.use = test, latent.vars = 'nCount_peaks')
-      FindAllMarkers_result[sapply(FindAllMarkers_result,is.numeric)] <- round(FindAllMarkers_result[sapply(FindAllMarkers_result,is.numeric)],4)
      }
     if(assay1=="RNA"){
       updateSelectizeInput(inputId="FeaturePlot_gene_select",label="Gene Name:",server = T,
-                           choices=sort(rownames(pbmcs@assays$RNA@data)),options = list(maxItems=6),selected =sort(rownames(pbmcs@assays$RNA@data))[1])
+                           choices=sort(rownames(pbmcs@assays$RNA@data)),options = list(maxItems = 6),selected =sort(rownames(pbmcs@assays$RNA@data))[1])
       FindAllMarkers_result<<-FindAllMarkers(pbmcs, logfc.threshold = logfc, assay = "RNA",
                                              min.pct = minPct, only.pos = onlyPos, verbose = T,
                                              test.use = test)
       
     }
     
-    for (i in 25:70) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress5",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     if(nrow(FindAllMarkers_result)!=0){
-      FindAllMarkers_result[sapply(FindAllMarkers_result,is.numeric)] <- round(FindAllMarkers_result[sapply(FindAllMarkers_result,is.numeric)],4)
-      colnames(FindAllMarkers_result)[7] <- "Marker"
+      if (!"gene" %in% colnames(FindAllMarkers_result)) {
+        stop("The differential result has no gene column.",
+             call. = FALSE)
+      }
+
+      names(FindAllMarkers_result)[
+        names(FindAllMarkers_result) == "gene"
+      ] <- "Marker"
       FindAllMarkers_result <- FindAllMarkers_result[, c("Marker","p_val", "avg_log2FC", "pct.1", "pct.2", "p_val_adj", "cluster")]
          }
-    for (i in 70:90) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress5",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
-   # print(nrow(Markers_result()))
+    
+   FindAllMarkers_result <<- FindAllMarkers_result
+ saved <- diff_results$rest; saved[[assay1]] <- FindAllMarkers_result
+ diff_results$rest <- saved
+ # print(nrow(Markers_result()))
     output$FindAllMarkers_data <- DT::renderDataTable({
+ FindAllMarkers_result <- diff_results$rest[[as.character(input$AssayRadio1)]]
+ req(!is.null(FindAllMarkers_result))
       if (nrow(FindAllMarkers_result)==0) {
         return(
           datatable(
@@ -1108,7 +1260,7 @@ server <- function(input,output,session){
         if (!is.null(input$P_val_1) &&input$P_val_1 == 0.05) {
           data<-data[data$p_val_adj<0.05,]
         }
-        if (!is.null(input$pct_1) && input$pct_1 != 0.7) {
+        if (!is.null(input$pct_1)) {
           data <- data[data$pct.1 >input$pct_1,]
         }
         datatable(
@@ -1119,16 +1271,7 @@ server <- function(input,output,session){
                        lengthMenu=c(5,10,15,25,50,100),pageLength = 5)
         )}
       })
-    for (i in 90:100) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress5",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100
-      )
-      Sys.sleep(0.1)
-    }
+    
     closeSweetAlert(session = session)
     if(nrow(FindAllMarkers_result)!=0){
       sendSweetAlert(session = session,title = "DONE",
@@ -1144,7 +1287,7 @@ server <- function(input,output,session){
     observe({
       if(!is.null(pbmcs@assays$RNA)){
         js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#E6E7E8");});'
         shinyjs::runjs(js.3.1)
         shinyjs::enable(selector = ".sidebar li a[data-value='twos']")
@@ -1155,7 +1298,7 @@ server <- function(input,output,session){
       if(assay1=="peaks"){
         js.5 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#E6E7E8");
         });
       '
@@ -1166,7 +1309,7 @@ server <- function(input,output,session){
         shinyjs::disable(selector = ".sidebar li a[data-value='sixone']")
         js.51 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");
         });
       '
@@ -1174,7 +1317,7 @@ server <- function(input,output,session){
         shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
         js.8 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");
         });
       '
@@ -1182,7 +1325,7 @@ server <- function(input,output,session){
         shinyjs::disable(selector = ".sidebar li a[data-value='six']")
         js.511 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#808080");
         });
       '
@@ -1192,7 +1335,7 @@ server <- function(input,output,session){
     shinyjs::enable(selector = ".sidebar li a[data-value='threetwo']")
     js.41 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=threetwo]").css("color", "#E6E7E8");
         });
       '
@@ -1200,7 +1343,7 @@ server <- function(input,output,session){
     shinyjs::enable(selector = ".sidebar li a[data-value='four']")
     js.6 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#E6E7E8");
         });
       '
@@ -1208,7 +1351,7 @@ server <- function(input,output,session){
     shinyjs::enable(selector = ".sidebar li a[data-value='five']")
     js.7 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#E6E7E8");
         });
       '
@@ -1229,15 +1372,43 @@ server <- function(input,output,session){
   })
   
   #FeaturePlot--------------------------------------------------------
-  observeEvent(input$submit_FeaturePlot,{
-    run_step("FeaturePlot",{
-    dbFeaturePlot<<-FeaturePlot(object = pbmcs,features = c(input$FeaturePlot_gene_select),
-                               pt.size = 0.1, max.cutoff = 'q95')
-    output$FeaturePlot <- renderPlot({print(dbFeaturePlot)})
-  })
-  })
-
-  #Find Cluster Marker----------------------------------------------
+ feature_plot_layout <- reactiveVal(list(n=0L, rows=1L))
+ output$feature_plot_canvas <- renderUI({
+   x <- feature_plot_layout()
+   tags$div(style=if (x$n==1L) "max-width:620px;margin:0 auto" else "width:100%",
+     shinycssloaders::withSpinner(plotOutput("FeaturePlot",width="100%",height=paste0(max(450L,330L*x$rows),"px"))))
+ })
+ observeEvent(input$submit_FeaturePlot,{
+   if (is.null(pbmcs)) { showNotification("Load data first.",type="error"); return() }
+   selected <- unique(as.character(input$FeaturePlot_gene_select))
+   selected <- selected[!is.na(selected) & nzchar(selected) & selected!="NULL"]
+   if (!length(selected) || length(selected) > 6L) { showNotification("Select 1-6 genes or peaks.",type="error"); return() }
+   assay <- assay1
+   if (is.null(assay) || !assay %in% SeuratObject::Assays(pbmcs)) { showNotification("Select a valid assay first.",type="error"); return() }
+   available <- tryCatch(rownames(SeuratObject::GetAssayData(pbmcs,assay=assay,layer="data")),error=function(e) character())
+   valid <- intersect(selected,available)
+   missing <- setdiff(selected,valid)
+   if (length(missing)) showNotification(paste("Not in",assay,"data:",paste(missing,collapse=", ")),type="error",duration=10)
+   if (!length(valid)) return()
+   if (!length(SeuratObject::Reductions(pbmcs))) { showNotification("Run UMAP or t-SNE first.",type="error"); return() }
+   n <- length(valid)
+   cols <- if (n==1L) 1L else if (n==2L) 2L else if (n==3L) 3L else if (n==4L) 2L else if (n<=9L) 3L else 4L
+   width <- suppressWarnings(as.numeric(input$feature_plot_page_width))
+   if (length(width) && is.finite(width)) {
+     if (width<650) cols<-1L else if (width<950) cols<-min(cols,2L)
+   }
+   rows <- ceiling(n/cols)
+   run_step("FeaturePlot",{
+     plot_object <- pbmcs
+     SeuratObject::DefaultAssay(plot_object) <- assay
+     dbFeaturePlot <<- Seurat::FeaturePlot(plot_object,features=valid,ncol=cols,pt.size=0.1,max.cutoff="q95")
+     feature_plot_layout(list(n=n,rows=rows))
+     updateNumericInput(session,"FeaturePlot_PlotWidth",value=if(n==1L) 6 else 5*cols)
+     updateNumericInput(session,"FeaturePlot_PlotHeight",value=if(n==1L) 6 else 5*rows)
+     output$FeaturePlot <- renderPlot({print(dbFeaturePlot)})
+   })
+ })
+ #Find Cluster Marker----------------------------------------------
   observeEvent(input$submit_FindMarkers,{
     run_step("FindMarkers",{
     clean_Findmarker(T)
@@ -1269,17 +1440,24 @@ server <- function(input,output,session){
                         feature_name_list<<-rownames(pbmcs@assays$RNA@data)
                          
       }
-      FindMarkers_result1[sapply(FindMarkers_result1,is.numeric)] <- round(FindMarkers_result1[sapply(FindMarkers_result1,is.numeric)],4)
       FindMarkers_result1$Marker<-rownames(FindMarkers_result1)
       FindMarkers_result<- FindMarkers_result1[, c("Marker","p_val", "avg_log2FC", "pct.1", "pct.2", "p_val_adj")]
+ FindMarkers_result1 <<- FindMarkers_result1
+ pair_key <- paste(assay2,ident1,ident2,sep="|")
+ saved <- diff_results$pair; saved[[pair_key]] <- FindMarkers_result1
+ diff_results$pair <- saved
       
       output$CompareMarkers_data <- DT::renderDataTable({
+ pair_key <- paste(input$AssayRadio2,input$Ident11,input$Ident12,sep="|")
+ cached <- diff_results$pair[[pair_key]]
+ req(!is.null(cached))
+ FindMarkers_result <- cached[,c("Marker","p_val","avg_log2FC","pct.1","pct.2","p_val_adj"),drop=FALSE]
         datatable(data = FindMarkers_result,selection = 'single',rownames = FALSE,
                   options = list(searching=T,ordering=T,
                                  columnDefs = list(list(width="100px",targets = 1:5),list(className = 'dt-left',targets = 1:5),list(targets = 0, width="210px")),
                                  lengthMenu=c(5,10,15,25,50,100),pageLength = 5))
       })
-      if(is.null(FindMarkers_result1) && is.data.frame(FindMarkers_result1) && nrow(FindMarkers_result1) == 0){
+      if(!is.null(FindMarkers_result1) && is.data.frame(FindMarkers_result1) && nrow(FindMarkers_result1) == 0){
         sendSweetAlert(session = session,title = NULL,type="info",
                        text = "No features pass the min.pct threshold and logfc.threshold, you can adjust the thresholds accordingly." )
         }
@@ -1339,7 +1517,7 @@ server <- function(input,output,session){
             shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
             js.8 <- '
         $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#637584");
         });
       '
@@ -1381,6 +1559,9 @@ server <- function(input,output,session){
   })
   
   # Cell Annotation------------------------------------------------------------------------------------
+ observeEvent(input$SelectRefer_data, {
+   updateSelectizeInput(session, "reference_type", selected=if (identical(input$SelectRefer_data, "EnsDb.Mmusculus.v79")) "Mouse" else "Human")
+ })
   output$Reference_select<-renderUI({
     type<-if(input$reference_type=="Human"){
       list("DatabaseImmuneCell.se","BlueprintEncode","HumanPrimaryCellAtlas","MonacoImmune","NovershternHematopoietic")
@@ -1388,7 +1569,7 @@ server <- function(input,output,session){
       list("ImmGen","MouseRNAseq")
     }
     selectizeInput("reference_data",label="Reference Datasets:",
-                   choices=type,selected="DatabaseImmuneCell.se")
+                   choices=type,selected=if (identical(input$reference_type, "Mouse")) "ImmGen" else "DatabaseImmuneCell.se")
   })
   observeEvent(input$submit_singleR,{
     run_step("singleR",{
@@ -1458,12 +1639,36 @@ server <- function(input,output,session){
           columnDefs = list(list(targets = 6, width = "210px")),
           scrollX = TRUE
         ))})
-    cell_id<<-cells$pruned.labels
-    names(cell_id) <<- levels(pbmcs@meta.data[[ident]])
+    # Match SingleR predictions by cluster ID rather than row position.
+    cluster_ids <- rownames(CELL)
+    predicted_labels <- as.character(CELL$pruned.labels)
+
+    if (is.null(cluster_ids) ||
+        length(cluster_ids) != length(predicted_labels) ||
+        anyDuplicated(cluster_ids)) {
+      stop("Invalid SingleR cluster identifiers.", call. = FALSE)
+    }
+
+    predicted_labels[
+      is.na(predicted_labels) | !nzchar(predicted_labels)
+    ] <- "Unassigned"
+
+    label_map <- stats::setNames(predicted_labels, cluster_ids)
+    current_clusters <- unique(
+      as.character(pbmcs@meta.data[[ident]])
+    )
+
+    if (anyNA(current_clusters) ||
+        !all(current_clusters %in% names(label_map))) {
+      stop("SingleR predictions do not match the current clusters.",
+           call. = FALSE)
+    }
+
+    cell_id <<- label_map[current_clusters]
     print(cell_id)
     cat("     cdass  ")
     Idents(pbmcs) <- ident
-    pbmcs <- Seurat::RenameIdents(pbmcs, cell_id)
+    pbmcs <<- Seurat::RenameIdents(pbmcs, cell_id)
     pbmcs$ident <<- Idents(pbmcs)
     dDimPlot<<-DimPlot(object = pbmcs,label.size=5,label = TRUE)
     output$DimPlot <- renderPlot({
@@ -1533,6 +1738,21 @@ server <- function(input,output,session){
   })
   })
   observeEvent(input$submit_GenomicRegionsPlot,{
+   region <- if (identical(input$AssayRadio3, "RNA")) {
+      input$gene_name
+    } else {
+      input$Feature3
+    }
+
+    if (is.null(pbmcs) ||
+        length(region) != 1L ||
+        is.na(region) ||
+        !nzchar(region) ||
+        identical(region, "NULL") ||
+       is.null(input$tile_size) || !is.finite(input$tile_size) || input$tile_size<=0 ||
+       is.null(input$ymax) || !is.finite(input$ymax) || input$ymax<=0) {
+     showNotification("Select a genomic region and positive TileSize and Y-Max.",type="error"); return()
+   }
     run_step("GenomicRegionsPlot",{
     # cleanValuebox_four(TRUE)
     id<-showNotification("Plotting genomic regions Running...", duration = NULL,closeButton = FALSE)
@@ -1654,7 +1874,7 @@ server <- function(input,output,session){
     MotifMarkers1(FindAllMarkers_result[FindAllMarkers_result$cluster==Select_ident&
                                           FindAllMarkers_result$p_val_adj<Pvalue,])
     MotifTopMarkers1<<-MotifMarkers1()
-    marker_list_str <- paste(MotifTopMarkers1$gene, collapse = "\n")
+    marker_list_str <- paste(unique(MotifTopMarkers1$Marker), collapse = "\n")
     updateTextAreaInput(session,"Marker_list1","Marker List:",
                         value = marker_list_str)
     }
@@ -1668,7 +1888,14 @@ server <- function(input,output,session){
     print(selected_idents1)
     if(length(FindAllMarkers_result)!=0){
       if (!is.null(selected_idents1)) {
-        open_ident<<- rownames(FindAllMarkers_result[FindAllMarkers_result$p_val_adj < 0.05& FindAllMarkers_result$cluster==selected_idents1, ])
+        open_ident <<- unique(as.character(
+          FindAllMarkers_result$Marker[
+            which(
+              FindAllMarkers_result$p_val_adj < 0.05 &
+              FindAllMarkers_result$cluster == selected_idents1
+            )
+          ]
+        ))
         print(paste("open_ident:", open_ident))
       } 
     }
@@ -1676,7 +1903,7 @@ server <- function(input,output,session){
       open_ident1<<- ClosestFeature(pbmcs, regions = open_ident)
     }
     if(length(open_ident) != 0 && assay1=="RNA"){
-      open_ident1<<- bitr(open_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = org.Hs.eg.db)
+      open_ident1<<- bitr(open_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = if (identical(Species_type, "Mus")) org.Mm.eg.db else org.Hs.eg.db)
       colnames(open_ident1)<<-c("gene_name","gene_id")
     }
     print(paste("open_ident1:",open_ident1))
@@ -1694,20 +1921,26 @@ server <- function(input,output,session){
           open_ident2<<- rownames(FindMarkers_result1[FindMarkers_result1$p_val_adj < 0.05& FindMarkers_result1$avg_log2FC > 1, ])
         }
         if(selected_idents2==input$Ident12){
-          open_ident2<<- rownames(FindMarkers_result1[FindMarkers_result1$p_val_adj < 0.05& FindMarkers_result1$avg_log2FC < 1, ])
+          open_ident2<<- rownames(FindMarkers_result1[FindMarkers_result1$p_val_adj < 0.05& FindMarkers_result1$avg_log2FC < -1, ])
         }
       }}
-    if(length(open_ident2)!=0 && assay2=="peak"){
+    if(length(open_ident2)!=0 && assay2=="peaks"){
       open_ident21 <<- ClosestFeature(pbmcs, regions = open_ident2)
     }
     if(length(open_ident2)!=0 && assay2=="RNA"){
-      open_ident21<<- bitr(open_ident2,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = org.Hs.eg.db)
+      open_ident21<<- bitr(open_ident2,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = if (identical(Species_type, "Mus")) org.Mm.eg.db else org.Hs.eg.db)
       colnames(open_ident21)<<-c("gene_name","gene_id")
     }
     open_ident22 <- paste(open_ident2, collapse = "\n")
     updateTextAreaInput(session, "Marker_list4", value = open_ident22)
   })
   observeEvent(input$submit_GO_analysis,{
+   limits <- c(input$pvalueCutoff,input$qvalueCutoff)
+   sizes <- c(input$minGSSize,input$maxGSSize)
+   if (length(limits)!=2L || any(!is.finite(limits)) || any(limits<0|limits>1) ||
+       length(sizes)!=2L || any(!is.finite(sizes)) || sizes[1]<1 || sizes[2]<sizes[1]) {
+     showNotification("GO cutoffs must be 0–1 and gene-set sizes must be positive and ordered.",type="error"); return()
+   }
     run_step("GO_analysis",{
     id<-showNotification("GO analysis Running...", duration = NULL,closeButton = FALSE)
     on.exit(removeNotification(id), add = TRUE)
@@ -1721,16 +1954,15 @@ server <- function(input,output,session){
         clean_GO_analysis1(TRUE)
         progressSweetAlert(session = session,id = "simulationProgress5",
                            title = div("GO Analysis Running...,",br(),"It will take some time, please be patient and wait..."),
-                           display_pct = TRUE,value =10);Sys.sleep(0.8)
-        for (i in 10:25) {updateProgressBar(session = session,id = "simulationProgress5",value = i,
-                                            title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+                           display_pct = FALSE,value =10);
+        
         closest_genes_ident<-strsplit(input$Marker_list3, "\n")[[1]]
         if(input$gene_id_type=="ENSEMBL"){
           if(assay1=="peaks"){
             closest_genes_ident<-ClosestFeature(pbmcs,region=closest_genes_ident)
             gene1<-closest_genes_ident$gene_id}
           if(assay1=="RNA"){
-            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = org.Hs.eg.db)
+            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = if (identical(Species_type, "Mus")) org.Mm.eg.db else org.Hs.eg.db)
             gene1<-closest_genes_ident$ENSEMBL}
         }
         if(input$gene_id_type=="SYMBOL"){
@@ -1738,11 +1970,10 @@ server <- function(input,output,session){
             closest_genes_ident<-ClosestFeature(pbmcs,region=closest_genes_ident)
             gene1<-closest_genes_ident$gene_name}
           if(assay1=="RNA"){
-            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = org.Hs.eg.db)
+            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = if (identical(Species_type, "Mus")) org.Mm.eg.db else org.Hs.eg.db)
             gene1<-closest_genes_ident$SYMBOL}
         }
-        for (i in 25:50) {updateProgressBar(session = session,id = "simulationProgress5",value = i,
-                                            title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+        
         ident1_ego1 <<- enrichGO(gene = gene1,
                                  keyType =input$gene_id_type,
                                  OrgDb = org.db,
@@ -1753,8 +1984,7 @@ server <- function(input,output,session){
                                  minGSSize = input$minGSSize,
                                  maxGSSize = input$maxGSSize,
                                  readable = TRUE)
-        for (i in 50:75) {updateProgressBar(session = session,id = "simulationProgress5",value = i,
-                                            title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1) }
+        
         if(!is.null(ident1_ego1)&& nrow(as.data.frame(ident1_ego1))!=0){
           output$GO_data1 <- DT::renderDataTable({
             datatable(data =as.data.frame(ident1_ego1), rownames = FALSE,
@@ -1765,8 +1995,7 @@ server <- function(input,output,session){
           })
           GO_Plot1<<-plot_GO_bar(ident1_ego1)
           output$GO_Plot1 <- renderPlot({print(GO_Plot1)})
-          for (i in 75:100) {updateProgressBar(session = session,id = "simulationProgress5",
-                                               value = i,title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+          
           closeSweetAlert(session = session)
           showNotification("GO analysis End of run！", type = "message")
         }else{
@@ -1785,9 +2014,8 @@ server <- function(input,output,session){
         clean_GO_analysis2(TRUE)
         progressSweetAlert(session = session,id = "simulationProgress5",
                            title = div("GO Analysis Running...,",br(),"It will take some time, please be patient and wait..."),
-                           display_pct = TRUE,value =10);Sys.sleep(0.8)
-        for (i in 10:25) {updateProgressBar(session = session,id = "simulationProgress5",value = i,
-                                            title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+                           display_pct = FALSE,value =10);
+        
         
         closest_genes_ident<-strsplit(input$Marker_list4, "\n")[[1]]
         if(input$gene_id_type=="ENSEMBL"){
@@ -1795,7 +2023,7 @@ server <- function(input,output,session){
             closest_genes_ident<-ClosestFeature(pbmcs,region=closest_genes_ident)
             gene2<-closest_genes_ident$gene_id}
           if(assay2=="RNA"){
-            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = org.Hs.eg.db)
+            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = if (identical(Species_type, "Mus")) org.Mm.eg.db else org.Hs.eg.db)
             gene2<-closest_genes_ident$ENSEMBL}
         }
         if(input$gene_id_type=="SYMBOL"){
@@ -1803,11 +2031,10 @@ server <- function(input,output,session){
             closest_genes_ident<-ClosestFeature(pbmcs,region=closest_genes_ident)
             gene2<-closest_genes_ident$gene_name}
           if(assay2=="RNA"){
-            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = org.Hs.eg.db)
+            closest_genes_ident<- bitr(closest_genes_ident,fromType = "SYMBOL",toType = "ENSEMBL",OrgDb = if (identical(Species_type, "Mus")) org.Mm.eg.db else org.Hs.eg.db)
             gene2<-closest_genes_ident$SYMBOL}
         }
-        for (i in 25:50) {updateProgressBar(session = session,id = "simulationProgress5",value = i,
-                                            title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+        
         ident1_ego2 <<- enrichGO(gene = gene2,
                                  keyType =input$gene_id_type,
                                  OrgDb = org.db,
@@ -1818,8 +2045,7 @@ server <- function(input,output,session){
                                  minGSSize = input$minGSSize,
                                  maxGSSize = input$maxGSSize,
                                  readable = TRUE)
-        for (i in 50:75) {updateProgressBar(session = session,id = "simulationProgress5",
-                                            value = i, title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+        
         updateTabsetPanel(session,"GO_Plot",selected = "One vs One")
         updateTabsetPanel(session,"GO_Table",selected = "One vs One")
         if(!is.null(ident1_ego2)&& nrow(as.data.frame(ident1_ego2))!=0){
@@ -1831,8 +2057,7 @@ server <- function(input,output,session){
                                      scrollX = TRUE))})
           GO_Plot2 <<-plot_GO_bar(ident1_ego2)
           output$GO_Plot2 <- renderPlot({print(GO_Plot2)})
-          for (i in 75:100) {updateProgressBar(session = session,id = "simulationProgress5",
-                                               value = i,title = "It will take some time, please be patient and wait...",total = 100);Sys.sleep(0.1)}
+          
           closeSweetAlert(session = session)
           showNotification("GO analysis End of run！", type = "message")
         }else{
@@ -1861,8 +2086,8 @@ server <- function(input,output,session){
     progressSweetAlert(session = session,
                        id = "simulationProgress6",
                        title = div("Motifs All Table Running...,",br(),"It will take some time, please be patient and wait..."),
-                       display_pct = TRUE,
-                       value = 10);Sys.sleep(0.8)
+                       display_pct = FALSE,
+                       value = 10);
     id<-showNotification("Motifs All Table Running...",duration = NULL,closeButton = FALSE);on.exit(removeNotification(id), add = TRUE)
     tryCatch({
       cat("\033[31m","Motif analysis! \033[0m\n");
@@ -1871,27 +2096,14 @@ server <- function(input,output,session){
             selected_genome <- get(sf_data) 
             if(Species_type=="Homo"){
               pfm <- TFBSTools::getMatrixSet(x = JASPAR2020, opts = list(collection = "CORE",species = 9606, all_versions = FALSE))
-              for(i in 10:20){updateProgressBar(session = session,
-                                                id = "simulationProgress6",
-                                                value = i,
-                                                title = "It will take some time, please be patient and wait...",
-                                                total = 100);Sys.sleep(0.1)}
+              
               pbmcs <<- AddMotifs(pbmcs,genome = selected_genome, pfm = pfm);  rm(pfm)}
             if(Species_type=="Mus"){
               pfm <- TFBSTools::getMatrixSet(x = JASPAR2020, opts = list(collection = "CORE",species =10090, all_versions = FALSE))
-              for (i in 10:20) {updateProgressBar(session = session,
-                                                  id = "simulationProgress6",
-                                                  value = i,
-                                                  title = "It will take some time, please be patient and wait...",
-                                                  total = 100); Sys.sleep(0.1)}
+              
               pbmcs <<- AddMotifs(pbmcs,genome = selected_genome, pfm = pfm);  rm(pfm)}
             }}
-      for (i in 20:35) {
-        updateProgressBar(session = session,
-          id = "simulationProgress6",
-          value = i,
-          title = "It will take some time, please be patient and wait...",
-          total = 100);Sys.sleep(0.1)}
+      
       print(pbmcs@assays$peaks)
       observe({if(! is.null(pbmcs[["peaks"]])){
                 if(! is.null(pbmcs[["peaks"]]@motifs)){
@@ -1899,11 +2111,7 @@ server <- function(input,output,session){
                   genesCols <<- sort(unlist(pbmcs[["peaks"]]@motifs@motif.names))
                   names(genesCols) <- NULL
                   updateSelectizeInput(inputId="genes_selected1",label="Motif Name",choices=as.list(genesCols),options = list(maxItems=4),selected=genesCols[1],server = T)}}})
-      for (i in 35:80) {updateProgressBar(session = session,
-                                          id = "simulationProgress6",
-                                          value = i,
-                                          title = "It will take some time, please be patient and wait...",
-                                          total = 100);Sys.sleep(0.1)}
+      
       set.seed(1234)
       enriched.motifs1 <<- FindMotifs(object = pbmcs,features = MotifTopMarkers1)
       if (is.null(enriched.motifs1) ||
@@ -1911,11 +2119,7 @@ server <- function(input,output,session){
         stop("FindMotifs returned no motif results")
       }
       enriched.motifs1[sapply(enriched.motifs1,is.numeric)] <<- round(enriched.motifs1[sapply(enriched.motifs1,is.numeric)],4)
-      for (i in 80:90) {updateProgressBar(session = session,
-                                          id = "simulationProgress6",
-                                          value = i,
-                                          title = "It will take some time, please be patient and wait...",
-                                          total = 100);Sys.sleep(0.1)}
+      
       output$Motif_data1 <- DT::renderDataTable({
           datatable(data = enriched.motifs1, rownames = FALSE,selection = "single",
             options = list(pageLength = 10,
@@ -1939,11 +2143,7 @@ server <- function(input,output,session){
   shinyjs::enable(selector = ".sidebar li a[data-value='seven']")
   js.8 <- '$(document).ready(function(){$("a[data-value=seven]").css("color", "#E6E7E8");});'
   shinyjs::runjs(js.8)
-  for (i in 90:100) {updateProgressBar(session = session,
-                                      id = "simulationProgress6",
-                                      value = i,
-                                      title = "It will take some time, please be patient and wait...",
-                                      total = 100);Sys.sleep(0.1)}
+  
   closeSweetAlert(session = session)
   sendSweetAlert(session = session,title = "DONE",
                  text = "Motifs All Table is completed!",
@@ -2012,7 +2212,7 @@ server <- function(input,output,session){
           updateTextAreaInput(session,"Marker_list2","Marker List:",
                               value = marker_list_str2)
         }
-        # open_ident2<<- rownames(FindMarkers_result1[FindMarkers_result1$p_val_adj < 2& FindMarkers_result1$avg_log2FC < 1, ])
+        # open_ident2<<- rownames(FindMarkers_result1[FindMarkers_result1$p_val_adj < 2& FindMarkers_result1$avg_log2FC < -1, ])
       }
         
       }
@@ -2036,20 +2236,11 @@ server <- function(input,output,session){
               print("sd------------------")
               if(Species_type=="Homo"){
                 pfm <- TFBSTools::getMatrixSet(x = JASPAR2020, opts = list(collection = "CORE",species = 9606, all_versions = FALSE))
-                for (i in 10:20) { updateProgressBar(session = session,
-                                    id = "simulationProgress6",
-                                    value = i,
-                                    title = "It will take some time, please be patient and wait...",
-                                    total = 100 );Sys.sleep(0.1) }
+                
                 pbmcs <<- AddMotifs(pbmcs,genome = selected_genome, pfm = pfm);  rm(pfm)}
               if(Species_type=="Mus"){
                 pfm <- TFBSTools::getMatrixSet(x = JASPAR2020, opts = list(collection = "CORE",species =10090, all_versions = FALSE))
-                for (i in 10:20) {updateProgressBar(session = session,
-                                                    id = "simulationProgress6",
-                                                    value = i,
-                                                    title = "It will take some time, please be patient and wait...",
-                                                    total = 100
-                  );Sys.sleep(0.1)}
+                
                 pbmcs <<- AddMotifs(pbmcs,genome = selected_genome, pfm = pfm);  rm(pfm)}
           }}
       # topPeaks <- input$AllMarkersTopPeaks4
@@ -2106,19 +2297,12 @@ server <- function(input,output,session){
     run_step("Footprinting",{
     progressSweetAlert(session = session,id = "simulationProgress7",
                        title = div("Transcription Factor Footprinting Running.",br(),"It will take some time, please be patient and wait..."),
-                       display_pct = TRUE,value =10)
-    Sys.sleep(0.8)
+                       display_pct = FALSE,value =10)
+    
     id<-showNotification("Transcription Factor Footprinting Running...", duration = NULL,closeButton = FALSE)
     on.exit(removeNotification(id), add = TRUE)
     motifs1 <<- names(unlist(pbmcs[["peaks"]]@motifs@motif.names)[match(unlist(strsplit(input$genes_selected1,",")),unlist(pbmcs[["peaks"]]@motifs@motif.names))])
-    for (i in 10:25) {
-      updateProgressBar(
-        session = session,
-        id = "simulationProgress7",
-        value = i,
-        title = "It will take some time, please be patient and wait...",
-        total = 100)
-      Sys.sleep(0.1)}
+    
     DefaultAssay(pbmcs) <- "peaks"
     observe({
     if(!is.null(cells)){
@@ -2130,14 +2314,7 @@ server <- function(input,output,session){
       cat(".....................")
       tryCatch({
         pbmcs <<- Footprint(pbmcs, motif.name=motifs1 ,genome=selected_genome)
-        for (i in 25:65) {
-          updateProgressBar(
-            session = session,
-            id = "simulationProgress7",
-            value = i,
-            title = "It will take some time, please be patient and wait...",
-            total = 100)
-          Sys.sleep(0.1)}
+        
       },error=function(e){
         cat("Error", e$message, "\n")
         sendSweetAlert(session = session,
@@ -2153,16 +2330,7 @@ server <- function(input,output,session){
         fpFootPrintingPlot <<- PlotFootprint(pbmcs, features = motifs1)
         fpFootPrintingPlot <<- fpFootPrintingPlot + patchwork::plot_layout(ncol = input$ActivityNcol5)
         print(fpFootPrintingPlot)
-        for (i in 65:85) {
-          updateProgressBar(
-            session = session,
-            id = "simulationProgress7",
-            value = i,
-            title = "It will take some time, please be patient and wait...",
-            total = 100
-          )
-          Sys.sleep(0.1)
-        }
+        
       })
     }
     if(is.null(cells)){
@@ -2172,16 +2340,7 @@ server <- function(input,output,session){
       cat(".....................")
       tryCatch({
         pbmcs <<- Footprint(pbmcs, motif.name=motifs1 ,genome=selected_genome)
-        for (i in 25:65) {
-          updateProgressBar(
-            session = session,
-            id = "simulationProgress7",
-            value = i,
-            title = "It will take some time, please be patient and wait...",
-            total = 100
-          )
-          Sys.sleep(0.1)
-        }
+        
       },error=function(e){
         cat("Error", e$message, "\n")
         sendSweetAlert(session = session,
@@ -2194,30 +2353,12 @@ server <- function(input,output,session){
         fpFootPrintingPlot <<- PlotFootprint(pbmcs, features = motifs1)
         fpFootPrintingPlot <<- fpFootPrintingPlot + patchwork::plot_layout(ncol = input$ActivityNcol5)
         print(fpFootPrintingPlot)
-        for (i in 65:85) {
-          updateProgressBar(
-            session = session,
-            id = "simulationProgress7",
-            value = i,
-            title = "It will take some time, please be patient and wait...",
-            total = 100
-          )
-          Sys.sleep(0.1)
-        }
+        
         # updateProgressBar(session = session,id = "simulationProgress7", value = 85)
         
       })
     }
-      for (i in 85:100) {
-        updateProgressBar(
-          session = session,
-          id = "simulationProgress7",
-          value = i,
-          title = "It will take some time, please be patient and wait...",
-          total = 100
-        )
-        Sys.sleep(0.1)
-      }
+      
     closeSweetAlert(session = session)
     sendSweetAlert(session = session,title = "DONE",
                    text = "Transcription Factor Footprinting is completed!",
@@ -2564,7 +2705,6 @@ server <- function(input,output,session){
   #清除---------------------------------------------------------------------
   clean<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       pbmc <<- NULL
       pbmcs_1 <<- NULL
       pbmcs <<- NULL
@@ -2588,7 +2728,7 @@ server <- function(input,output,session){
       gene.activities<<-NULL
       unique_clusters<<-NULL
       gene_names_overlapping<<-NULL
-      # Dynamic variables(动态变量)
+      # Session-specific variables
       assaysList <<- NULL
       identsList <<- NULL
       # plots
@@ -2657,7 +2797,7 @@ server <- function(input,output,session){
       values$submit_Clustering<<-NULL
       #values$SelectReference_data<<-NULL
       #values<-reactiveValues(submit_Clustering=NULL)
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       updateTabsetPanel(session,"qVinplot",selected = "Before filter")
       shinyjs::hide("featurePlotBox")
       shinyjs::disable("submit_NLDR")
@@ -2675,59 +2815,59 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.1 <- '$(document).ready(function(){
-              // 获取菜单2的禁用状态
+              // Update the disabled navigation item.
                 $("a[data-value=one]").css("color", "#808080"); });'
       shinyjs::runjs(js.1)
       js.2 <- '$(document).ready(function(){
-              // 获取菜单2的禁用状态
+              // Update the disabled navigation item.
                 $("a[data-value=ones]").css("color", "#808080");}); '
       shinyjs::runjs(js.2)
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.4 <- ' $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threeone]").css("color", "#637584");});'
       shinyjs::runjs(js.4)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       js.51 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixtwo]").css("color", "#637584");});'
       shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
       js.3 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=two]").css("color", "#808080");});'
       shinyjs::runjs(js.3)
     }
   }
   
   clean_filter<<-function(fromDataInput){
-    if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
+    if (fromDataInput){
+      invalidate_diff()  
       pbmcs <<- NULL
       pbmcs_1<<-NULL
       Ident11<<-NULL
@@ -2743,7 +2883,7 @@ server <- function(input,output,session){
       gene.activities<<-NULL
       unique_clusters<<-NULL
       gene_names_overlapping<<-NULL
-      # Dynamic variables(动态变量)
+      # Session-specific variables
       assaysList <<- NULL
       identsList <<- NULL
       # plots
@@ -2800,7 +2940,7 @@ server <- function(input,output,session){
       values$dpDimPlot<<-NULL
       values$submit_Clustering<<-NULL
       #values<-reactiveValues(submit_Clustering=NULL)
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       shinyjs::hide("featurePlotBox")
       shinyjs::disable("submit_NLDR")
       shinyjs::disable("submit_Clustering")
@@ -2815,50 +2955,50 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.4 <- ' $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threeone]").css("color", "#637584");});'
       shinyjs::runjs(js.4)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       js.51 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixtwo]").css("color", "#637584");});'
       shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
       js.3 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
-            $("a[data-value=tow]").css("color", "#808080");});'
+          // Update the disabled navigation item.
+            $("a[data-value=two]").css("color", "#808080");});'
       shinyjs::runjs(js.3)
     }
   }
   clean_Nor<<-function(fromDataInput){
-    if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
+    if (fromDataInput){
+      invalidate_diff()  
       Ident11<<-NULL
       Ident12<<-NULL
       Ident41<<-NULL
@@ -2869,7 +3009,7 @@ server <- function(input,output,session){
       motifs1<<-NULL
       gene.activities<<-NULL
       unique_clusters<<-NULL
-      # Dynamic variables(动态变量)
+      # Session-specific variables
       assaysList <<- NULL
       identsList <<- NULL
       # plots
@@ -2922,7 +3062,7 @@ server <- function(input,output,session){
       values$deDepthCorPlot<<-NULL
       values$submit_Clustering<<-NULL
       #values<-reactiveValues(submit_Clustering=NULL)
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       shinyjs::hide("featurePlotBox")
       shinyjs::disable("submit_Clustering")
       shinyjs::disable("submit_GeneActivity")
@@ -2935,47 +3075,47 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.4 <- ' $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threeone]").css("color", "#637584");});'
       shinyjs::runjs(js.4)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       js.51 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixtwo]").css("color", "#637584");});'
       shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
     }
   }
   
   clean_LDR<<-function(fromDataInput){
-    if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
+    if (fromDataInput){
+      invalidate_diff()  
       Ident11<<-NULL
       Ident12<<-NULL
       Ident41<<-NULL
@@ -2986,7 +3126,7 @@ server <- function(input,output,session){
       motifs1<<-NULL
       gene.activities<<-NULL
       unique_clusters<<-NULL
-      # Dynamic variables(动态变量)
+      # Session-specific variables
       assaysList <<- NULL
       identsList <<- NULL
       # plots
@@ -3038,7 +3178,7 @@ server <- function(input,output,session){
       values$submit_Clustering<<-NULL
       values$deDepthCorPlot<<-NULL
       #values<-reactiveValues(submit_Clustering=NULL)
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       shinyjs::hide("featurePlotBox")
       shinyjs::disable("submit_Clustering")
       shinyjs::disable("submit_GeneActivity")
@@ -3051,47 +3191,47 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.4 <- ' $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threeone]").css("color", "#637584");});'
       shinyjs::runjs(js.4)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       js.51 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixtwo]").css("color", "#637584");});'
       shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
     }
   }
   
   clean_NLDR<<-function(fromDataInput){
-    if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
+    if (fromDataInput){
+      invalidate_diff()  
       Ident11<<-NULL
       Ident12<<-NULL
       Ident41<<-NULL
@@ -3102,7 +3242,7 @@ server <- function(input,output,session){
       motifs1<<-NULL
       gene.activities<<-NULL
       unique_clusters<<-NULL
-      # Dynamic variables(动态变量)
+      # Session-specific variables
       assaysList <<- NULL
       identsList <<- NULL
       # plots
@@ -3152,7 +3292,7 @@ server <- function(input,output,session){
       values$dpDimPlot<<-NULL
       values$submit_Clustering<<-NULL
       #values<-reactiveValues(submit_Clustering=NULL)
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       shinyjs::hide("featurePlotBox")
       shinyjs::disable("submit_Clustering")
       shinyjs::disable("submit_GeneActivity")
@@ -3165,47 +3305,47 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.4 <- ' $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threeone]").css("color", "#637584");});'
       shinyjs::runjs(js.4)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       js.51 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixtwo]").css("color", "#637584");});'
       shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
     }
   }
   
   clean_Clustering<<-function(fromDataInput){
-    if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
+    if (fromDataInput){
+      invalidate_diff()  
       Ident11<<-NULL
       Ident12<<-NULL
       Ident41<<-NULL
@@ -3216,7 +3356,7 @@ server <- function(input,output,session){
       motifs1<<-NULL
       gene.activities<<-NULL
       unique_clusters<<-NULL
-      # Dynamic variables(动态变量)
+      # Session-specific variables
       assaysList <<- NULL
       identsList <<- NULL
       # plots
@@ -3273,7 +3413,7 @@ server <- function(input,output,session){
         
       }
       # reactive--------------------------------------------------------
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       shinyjs::hide("featurePlotBox")
       shinyjs::disable("submit_GeneActivity")
       shinyjs::disable(selector = ".sidebar li a[data-value='twos']")
@@ -3285,46 +3425,45 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.4 <- ' $(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threeone]").css("color", "#637584");});'
       shinyjs::runjs(js.4)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       js.51 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixtwo]").css("color", "#637584");});'
       shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
     }
   }
   clean_Findallmarker<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       # Ident11<<-NULL
       # Ident12<<-NULL
       # Ident41<<-NULL
@@ -3373,7 +3512,7 @@ server <- function(input,output,session){
       # output$MotifPlot2<<- NULL
       output$GO_data1<<-NULL
       # reactive--------------------------------------------------------
-      values<-reactiveValues(submit_ClusterMarkers=FALSE)
+      values$submit_ClusterMarkers <- FALSE
       shinyjs::disable(selector = ".sidebar li a[data-value='twos']")
       shinyjs::disable(selector = ".sidebar li a[data-value='threetwo']")
       shinyjs::disable(selector = ".sidebar li a[data-value='four']")
@@ -3382,42 +3521,41 @@ server <- function(input,output,session){
       shinyjs::disable(selector = ".sidebar li a[data-value='five']")
       shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       js.3.1 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=twos]").css("color", "#808080");});'
       shinyjs::runjs(js.3.1)
       js.41 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
                $("a[data-value=threetwo]").css("color", "#637584");});'
       shinyjs::runjs(js.41)
       js.511 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=six]").css("color", "#637584");});'
       shinyjs::runjs(js.511)
       js.5 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=sixone]").css("color", "#637584");});'
       shinyjs::runjs(js.5)
       # js.51 <- '$(document).ready(function(){
-      #     // 获取菜单2的禁用状态
+      #     // Update the disabled navigation item.
       #       $("a[data-value=six two]").css("color", "#637584");});'
       # shinyjs::runjs(js.51)
       js.6 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=four]").css("color", "#808080");});'
       shinyjs::runjs(js.6)
       js.7 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=five]").css("color", "#808080");});'
       shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
     }
   }
   clean_Findmarker<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       # Ident11<<-NULL
       # Ident12<<-NULL
       Ident41<<-NULL
@@ -3454,15 +3592,15 @@ server <- function(input,output,session){
       # shinyjs::disable(selector = ".sidebar li a[data-value='six']")
       # shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       # js.51 <- '$(document).ready(function(){
-      #     // 获取菜单2的禁用状态
+      #     // Update the disabled navigation item.
       #       $("a[data-value=sixtwo]").css("color", "#637584");});'
       # shinyjs::runjs(js.51)
       # js.7 <- '$(document).ready(function(){
-      #     // 获取菜单2的禁用状态
+      #     // Update the disabled navigation item.
       #       $("a[data-value=six]").css("color", "#808080");});'
       # shinyjs::runjs(js.7)
       # js.8 <- '$(document).ready(function(){
-      #     // 获取菜单2的禁用状态
+      #     // Update the disabled navigation item.
       #       $("a[data-value=seven]").css("color", "#808080");});'
       # shinyjs::runjs(js.8)
     }
@@ -3470,7 +3608,6 @@ server <- function(input,output,session){
   
   clean_annotation<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       cells<<-NULL
       CELL<<-NULL
       motifs1<<-NULL
@@ -3508,7 +3645,6 @@ server <- function(input,output,session){
   
   clean_GO_analysis1<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       ident1_ego1<<-NULL
       GO_Plot1<<-NULL
       # output------------------------------------------------------
@@ -3518,7 +3654,6 @@ server <- function(input,output,session){
   }
   clean_GO_analysis2<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       ident1_ego2<<-NULL
       GO_Plot2<<-NULL
       # output------------------------------------------------------
@@ -3529,7 +3664,6 @@ server <- function(input,output,session){
   }
   clean_motif_all_table<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       motifs1<<-NULL
       # plots
       mtMotifPlot1 <<- NULL
@@ -3551,11 +3685,11 @@ server <- function(input,output,session){
       # shinyjs::disable(selector = ".sidebar li a[data-value='six']")
        shinyjs::disable(selector = ".sidebar li a[data-value='seven']")
       # js.7 <- '$(document).ready(function(){
-      #     // 获取菜单2的禁用状态
+      #     // Update the disabled navigation item.
       #       $("a[data-value=six]").css("color", "#808080");});'
       # shinyjs::runjs(js.7)
       js.8 <- '$(document).ready(function(){
-          // 获取菜单2的禁用状态
+          // Update the disabled navigation item.
             $("a[data-value=seven]").css("color", "#808080");});'
       shinyjs::runjs(js.8)
     }
@@ -3563,7 +3697,6 @@ server <- function(input,output,session){
   
   clean_motif_table<<-function(fromDataInput){
     if (fromDataInput){  
-      cat("\033[31m","CLEAN! \033[0m\n");
       motifs1<<-NULL
       motifs2<<-NULL
       # plots
@@ -3584,5 +3717,5 @@ server <- function(input,output,session){
   }
   
   
+  })
 }
-
