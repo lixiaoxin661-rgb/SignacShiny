@@ -66,12 +66,10 @@ if (length(missing)) BiocManager::install(missing, ask = FALSE, update = FALSE)
 
 </details>
 
-3. **Run the app:** in RStudio, run this line and select `app.R` from the downloaded folder. The app opens in your browser; its address also appears in the R console.
+3. **Run the app:** In RStudio, run the command below and choose the app.R file in the project folder. The app opens in your browser, and the R console also shows its address.
 
    ```r
    shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
    ```
 
-4. **Upload data:** choose **Custom Data** and provide a peak matrix, fragments (`.tsv.gz`), its index (`.tbi`), and metadata (`.csv`). Click **Start** after all uploads finish.
-
-**Note:** The package list is based on the source code; a fresh installation of every package and feature has not been verified. The repository does not include processed Example Data or saved SingleR reference objects.
+4. **Upload data:** Select **Custom Data** and upload the peak matrix, fragments (.tsv.gz), fragment index (.tbi), and metadata (.csv). Click **Start** when all four uploads are complete.
