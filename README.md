@@ -66,17 +66,19 @@ if (length(missing)) BiocManager::install(missing, ask = FALSE, update = FALSE)
 
 </details>
 
-3. **Run the app:** in RStudio, run the line below and select `app.R` from the extracted folder.
+3. **Run the app:** in RStudio, run the line below and select `app.R` from the extracted folder. The app opens in your browser.
 
    ```r
    shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
    ```
 
-   On a server, run from the cloned project folder and forward port 3838 through SSH:
+   On a remote server, run from the cloned project folder:
 
    ```bash
-   R -e 'shiny::runApp(".", host="127.0.0.1", port=3838, launch.browser=FALSE)'
+   R -e 'shiny::runApp(".", launch.browser=FALSE)'
    ```
+
+   Shiny prints the address in the terminal. In VS Code Remote-SSH, open the forwarded link from the **Ports** panel.
 
 4. **Upload data:** choose **Custom Data** and provide a peak matrix, fragments (`.tsv.gz`), its index (`.tbi`), and metadata (`.csv`). Click **Start** after all uploads finish.
 
