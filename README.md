@@ -22,7 +22,7 @@ SignacShiny brings a Signac- and Seurat-based scATAC-seq workflow into an R Shin
 
 ## Local deployment
 
-1. **Download the code:** use **Code → Download ZIP** and extract it, or clone the repository:
+1. **Get the code:** [download the latest ZIP](https://github.com/lixiaoxin661-rgb/SignacShiny/archive/refs/heads/main.zip) to your computer and extract it. If you use Git, run this in a terminal instead; it downloads the same project files:
 
    ```bash
    git clone https://github.com/lixiaoxin661-rgb/SignacShiny.git
@@ -66,19 +66,11 @@ if (length(missing)) BiocManager::install(missing, ask = FALSE, update = FALSE)
 
 </details>
 
-3. **Run the app:** in RStudio, run the line below and select `app.R` from the extracted folder. The app opens in your browser.
+3. **Run the app:** in RStudio, run this line and select `app.R` from the downloaded folder. The app opens in your browser; its address also appears in the R console.
 
    ```r
    shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
    ```
-
-   On a remote server, run from the cloned project folder:
-
-   ```bash
-   R -e 'shiny::runApp(".", launch.browser=FALSE)'
-   ```
-
-   Shiny prints the address in the terminal. In VS Code Remote-SSH, open the forwarded link from the **Ports** panel.
 
 4. **Upload data:** choose **Custom Data** and provide a peak matrix, fragments (`.tsv.gz`), its index (`.tbi`), and metadata (`.csv`). Click **Start** after all uploads finish.
 
