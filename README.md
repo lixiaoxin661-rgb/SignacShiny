@@ -72,4 +72,4 @@ if (length(missing)) BiocManager::install(missing, ask = FALSE, update = FALSE)
    shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
    ```
 
-4. **Upload data:** Select **Custom Data** and upload the peak matrix, fragments (.tsv.gz), fragment index (.tbi), and metadata (.csv). Click **Start** when all four uploads are complete.
+4. **Upload data:** Select **Custom Data** and upload the peak matrix, fragments (.tsv.gz), fragment index (.tbi), and metadata (.csv). Click **Start** when all four uploads are complete. If you need sample files, Shiny provides download links under **Example Data**; download them, then switch to **Custom Data** to upload and run them.
