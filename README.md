@@ -8,7 +8,7 @@ SignacShiny brings a Signac- and Seurat-based scATAC-seq workflow into an R Shin
 
 The Shiny application is available at [https://xulabgdpu.cpolar.top/Signacshiny/](https://xulabgdpu.cpolar.top/Signacshiny/).
 
-[Releases](https://github.com/lixiaoxin661-rgb/SignacShiny/releases) · [Installation](docs/INSTALLATION.md) · [Data requirements](data/README.md) · [Issues](https://github.com/lixiaoxin661-rgb/SignacShiny/issues)
+[Releases](https://github.com/lixiaoxin661-rgb/SignacShiny/releases) · [Data requirements](data/README.md) · [Issues](https://github.com/lixiaoxin661-rgb/SignacShiny/issues)
 
 ## Workflow
 
@@ -24,28 +24,49 @@ The Shiny application is available at [https://xulabgdpu.cpolar.top/Signacshiny/
 
 ## Local deployment
 
-1. Download a [source release](https://github.com/lixiaoxin661-rgb/SignacShiny/releases), or clone the repository:
+**1. Download the code.** Click **Code → Download ZIP** on this repository page and extract the ZIP. The extracted folder should contain `app.R`, `ui.R`, `server.R`, and `global.R`.
 
-   ```bash
-   git clone https://github.com/lixiaoxin661-rgb/SignacShiny.git
-   ```
+**2. Install R and the packages.** Install **R 4.4.2** and RStudio. Open RStudio, paste the entire block below into the **Console**, and wait for the `>` prompt to return. An internet connection is required for this installation step.
 
-2. Follow the [installation guide](docs/INSTALLATION.md) to prepare R dependencies and required data.
-3. Start the application from R:
+```r
+install.packages(c(
+  "bslib", "shiny", "shinyjs", "shinyBS", "shinyWidgets", "shinybusy",
+  "shinycssloaders", "shinydashboard", "shinydashboardPlus", "ggplot2",
+  "plotly", "patchwork", "cowplot", "dplyr", "purrr", "plyr", "stringr",
+  "sp", "Matrix", "ggseqlogo", "matrixStats", "data.table", "DT",
+  "irlba", "systemfonts", "ggforce", "scatterpie", "digest",
+  "BiocManager"
+))
+BiocManager::install(version = "3.20", ask = FALSE)
+BiocManager::install(c(
+  "MAST", "Seurat", "Signac", "SingleR", "SingleCellExperiment",
+  "BiocFileCache", "AnnotationHub", "SummarizedExperiment", "Biobase",
+  "MatrixGenerics", "S4Vectors", "IRanges", "GenomeInfoDb", "GenomicRanges",
+  "BiocGenerics", "XVector", "Biostrings", "BiocIO", "rtracklayer",
+  "BSgenome", "BSgenome.Hsapiens.UCSC.hg19", "GenomicFeatures",
+  "AnnotationDbi", "AnnotationFilter", "ensembldb", "EnsDb.Hsapiens.v75",
+  "EnsDb.Hsapiens.v86", "EnsDb.Mmusculus.v79", "org.Hs.eg.db",
+  "org.Mm.eg.db", "GO.db", "BSgenome.Hsapiens.UCSC.hg38",
+  "BSgenome.Hsapiens.NCBI.GRCh38", "BSgenome.Mmusculus.UCSC.mm10",
+  "HDO.db", "clusterProfiler", "JASPAR2020", "TFBSTools", "motifmatchr",
+  "celldex"
+), ask = FALSE, update = FALSE)
+```
 
-   ```r
-   shiny::runApp("/path/to/SignacShiny")
-   ```
+**3. Start the application.** Paste this line into the RStudio Console. In the file picker, select `app.R` from the extracted folder:
 
-4. Choose **Example Data** when its local files are available, or **Custom Data** to upload a peak matrix, fragments file, matching `.tbi` index, and cell metadata. Select the appropriate reference annotation, then follow the modules from quality control to downstream analysis.
+```r
+shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
+```
 
-**Data are supplied separately.** Source releases do not bundle the processed PBMC example, cached QC plots, or SingleR reference objects. See [data requirements](data/README.md) before using these features. Downloading the source alone does not provide a complete analysis environment.
+**4. Upload your data.** On the Home page, choose **Custom Data**. Select a peak matrix, a fragments `.tsv.gz` file, its matching `.tbi` index, and cell metadata `.csv`. Choose the matching species/reference dataset. Click **Start** after all four uploads complete.
+
+The source ZIP does **not** include the processed PBMC **Example Data**, cached QC plots, or saved SingleR reference objects. These features need the separate files listed under [Data requirements](data/README.md). You can launch the app and use your own input files without the Example Data files.
 
 ## Authors
 
-Siwen Xu — [siwxu@gdpu.edu.cn](mailto:siwxu@gdpu.edu.cn)
-
-Li Xiaoxin — [2400507119@stu.gdpu.edu.cn](mailto:2400507119@stu.gdpu.edu.cn)
+Siwen Xu — siwxu@gdpu.edu.cn  
+Li Xiaoxin — 2400507119@stu.gdpu.edu.cn
 
 For software questions and reproducible bug reports, please [open an issue](https://github.com/lixiaoxin661-rgb/SignacShiny/issues).
 
