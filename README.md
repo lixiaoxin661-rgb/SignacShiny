@@ -6,7 +6,7 @@ SignacShiny brings a Signac- and Seurat-based scATAC-seq workflow into an R Shin
 
 ## Online Application
 
-The Shiny application is available at [https://xulabgdpu.cpolar.top/Signacshiny/](https://xulabgdpu.cpolar.top/Signacshiny/).
+[Launch SignacShiny](https://xulabgdpu.cpolar.top/Signacshiny/)
 
 ## Workflow
 
@@ -22,21 +22,16 @@ The Shiny application is available at [https://xulabgdpu.cpolar.top/Signacshiny/
 
 ## Local deployment
 
-**1. Get the code (choose one option).**
+1. **Download the code:** use **Code → Download ZIP** and extract it, or clone the repository:
 
-- **On your own computer:** click **Code → Download ZIP** at the top of this repository, then extract it. Open the extracted folder containing `app.R`. The ZIP contains the `main` branch as it was when you downloaded it; download a new ZIP if you want later changes.
-- **On a server:** run the following command in a terminal. It creates a `SignacShiny` folder. Later, run `git pull` inside that folder to update the code.
+   ```bash
+   git clone https://github.com/lixiaoxin661-rgb/SignacShiny.git
+   ```
 
-```bash
-git clone https://github.com/lixiaoxin661-rgb/SignacShiny.git
-```
-
-These are two ways to obtain the same code. **Choose one; you do not need to download both.**
-
-**2. Install R and packages (once per R installation).** Install **R 4.4.2** and, for desktop use, RStudio. Open the RStudio Console (or an R session on the server), expand the block below, and run all of its R code. It installs only packages that are missing. Package installation needs internet access and can take some time; it is separate from downloading the project code.
+2. **Install dependencies:** use **R 4.4.2** and **Bioconductor 3.20**. In R or RStudio, run the code below once. It skips packages already installed.
 
 <details>
-<summary>Show the package installation code</summary>
+<summary>Package installation commands</summary>
 
 ```r
 cran <- c(
@@ -71,22 +66,18 @@ if (length(missing)) BiocManager::install(missing, ask = FALSE, update = FALSE)
 
 </details>
 
-**3. Start the app.**
+3. **Run the app:** in RStudio, run the line below and select `app.R` from the extracted folder.
 
-- **On your computer:** run the line below in the RStudio Console. When the file picker opens, choose `app.R` in the extracted folder.
+   ```r
+   shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
+   ```
 
-```r
-shiny::runApp(dirname(file.choose()), launch.browser = TRUE)
-```
+   On a server, run from the cloned project folder and forward port 3838 through SSH:
 
-- **On a server:** open a terminal in the cloned `SignacShiny` folder and run:
+   ```bash
+   R -e 'shiny::runApp(".", host="127.0.0.1", port=3838, launch.browser=FALSE)'
+   ```
 
-```bash
-R -e 'shiny::runApp(".", host="127.0.0.1", port=3838, launch.browser=FALSE)'
-```
+4. **Upload data:** choose **Custom Data** and provide a peak matrix, fragments (`.tsv.gz`), its index (`.tbi`), and metadata (`.csv`). Click **Start** after all uploads finish.
 
-To view the server app from your computer, forward server port `3838` through SSH (for example, VS Code's **Ports** panel), then open the forwarded address.
-
-**4. Add your data.** On the Home page, choose **Custom Data** and upload the peak matrix, fragments file (`.tsv.gz`), matching index (`.tbi`), and cell metadata (`.csv`). Choose the matching species/reference dataset. Click **Start** when all four uploads finish.
-
-The ZIP and Git clone contain the same source files. Neither includes processed **Example Data** or saved SingleR reference objects; those options need separate data files. You can start with your own files under **Custom Data**.
+**Note:** The package list is based on the source code; a fresh installation of every package and feature has not been verified. The repository does not include processed Example Data or saved SingleR reference objects.
