@@ -22,7 +22,7 @@ The Shiny application is available at [https://xulabgdpu.cpolar.top/Signacshiny/
 - **Biological interpretation:** calculate gene activity, annotate cell types with SingleR references, visualize genomic regions, and perform GO enrichment.
 - **Regulatory analysis and export:** explore motif enrichment, sequence logos, and transcription factor footprints; export supported figures and result tables.
 
-## Getting started
+## Local deployment
 
 1. Download a [source release](https://github.com/lixiaoxin661-rgb/SignacShiny/releases), or clone the repository:
 
